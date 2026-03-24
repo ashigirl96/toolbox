@@ -1,5 +1,5 @@
 pre-push:
-  parallel: false
+  parallel: true
   commands:
     ci-check:
       run: bun run ci:check
