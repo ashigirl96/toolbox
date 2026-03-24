@@ -3,7 +3,7 @@ dist/
 .worktrees/
 .cmux/
 .envrc
-docs/repos
+**/docs/repos
 **/docs/memory/
 skills/hook-creator-workspace/
 .claude/hooks/
