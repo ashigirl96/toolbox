@@ -4,7 +4,8 @@ dist/
 .cmux/
 .envrc
 docs/repos
-docs/memory/
+**/docs/memory/
 skills/hook-creator-workspace/
 .claude/hooks/
 .claude/settings.local.json
+
