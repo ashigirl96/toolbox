@@ -9,8 +9,8 @@
  * Types come from @anthropic-ai/claude-agent-sdk (wire format, no transform).
  */
 import type { HookEvent, HookJSONOutput } from "@anthropic-ai/claude-agent-sdk"
-import type { MatcherSupportedEvent, NoMatcherEvent } from "../types/common.js"
-import type { HookEventMap } from "../types/events.js"
+import type { MatcherSupportedEvent, NoMatcherEvent } from "@/types/common.js"
+import type { HookEventMap } from "@/types/events.js"
 import type { HookOutput } from "./output.js"
 
 // ---------------------------------------------------------------------------

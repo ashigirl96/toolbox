@@ -1,5 +1,5 @@
 import { defineCommand } from "@bunli/core"
-import { removeItems } from "../services/remove.service"
+import { removeItems } from "@/services/remove.service"
 
 export default defineCommand({
 	name: "remove",

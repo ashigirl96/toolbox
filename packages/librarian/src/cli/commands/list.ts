@@ -1,7 +1,7 @@
 import { defineCommand, option } from "@bunli/core"
 import { z } from "zod"
-import { listAll } from "../services/list.service"
-import type { Registry } from "../lib/types"
+import { listAll } from "@/services/list.service"
+import type { Registry } from "@/lib/types"
 
 const REGISTRY_LABELS: Record<Registry, string> = {
 	npm: "npm",

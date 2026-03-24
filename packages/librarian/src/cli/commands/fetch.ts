@@ -1,7 +1,7 @@
 import { defineCommand, option } from "@bunli/core"
 import { z } from "zod"
-import { fetchAll } from "../services/fetch.service"
-import { createSpinner, c } from "../lib/spinner"
+import { fetchAll } from "@/services/fetch.service"
+import { createSpinner, c } from "@/lib/spinner"
 
 export default defineCommand({
 	name: "fetch",

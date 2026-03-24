@@ -13,7 +13,7 @@ import type {
 	HookSettingsEntry,
 	SettingsHooks,
 	SettingsLocalJson,
-} from "../types/settings.js"
+} from "@/types/settings.js"
 
 const HX_COMMAND_MARKER = "# hx-managed:"
 const HX_STATUS_MARKER = "[hx-managed:"

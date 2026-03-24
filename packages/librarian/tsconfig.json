@@ -1,10 +1,14 @@
 {
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
+		"baseUrl": ".",
+		"paths": {
+			"@/*": ["./src/*"]
+		},
 		"noEmit": true,
 		"outDir": "dist",
-		"rootDir": "."
+		"rootDir": "src"
 	},
-	"include": ["cli.ts", "bunli.config.ts", "src/**/*.ts"],
+	"include": ["src/**/*.ts"],
 	"exclude": ["node_modules", "dist", "docs"]
 }

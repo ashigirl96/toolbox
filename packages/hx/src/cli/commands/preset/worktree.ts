@@ -2,7 +2,7 @@ import { defineCommand, option } from "@bunli/core"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { z } from "zod"
-import { buildExtensions } from "../../../build/builder.js"
+import { buildExtensions } from "@/build/builder.js"
 
 export const SYSTEM_PROMPT = `You generate TypeScript extension files for hx-cli (Claude Code hooks toolkit).
 Output ONLY the TypeScript code — no markdown fences, no prose, no explanation.

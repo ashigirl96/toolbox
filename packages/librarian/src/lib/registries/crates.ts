@@ -4,8 +4,8 @@ import {
 	VersionNotFoundError,
 	NoRepoUrlError,
 	RegistryFetchError,
-} from "../errors"
-import type { ResolvedPackage } from "../types"
+} from "@/lib/errors"
+import type { ResolvedPackage } from "@/lib/types"
 
 const CRATES_API = "https://crates.io/api/v1"
 const USER_AGENT = "librarian-cli (https://github.com/ashigirl96/wabisuke-v2)"

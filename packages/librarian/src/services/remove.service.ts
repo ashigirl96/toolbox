@@ -2,18 +2,18 @@ import { rm } from "node:fs/promises"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { Result } from "better-result"
-import { isRepoSpec, normalizeRepoDisplayName } from "../lib/registries/repo"
-import { detectRegistry, hasExplicitRegistryPrefix } from "../lib/input"
+import { isRepoSpec, normalizeRepoDisplayName } from "@/lib/registries/repo"
+import { detectRegistry, hasExplicitRegistryPrefix } from "@/lib/input"
 import {
 	readSources,
 	writeSources,
 	removePackageFromSources,
 	removeRepoFromSources,
-} from "../lib/sources"
-import { getRepoPath, getDocsDir, getRepoRelativePath } from "../lib/paths"
-import { cleanupEmptyParentDirs } from "../lib/git"
-import { SourceNotFoundError } from "../lib/errors"
-import type { Registry, Sources } from "../lib/types"
+} from "@/lib/sources"
+import { getRepoPath, getDocsDir, getRepoRelativePath } from "@/lib/paths"
+import { cleanupEmptyParentDirs } from "@/lib/git"
+import { SourceNotFoundError } from "@/lib/errors"
+import type { Registry, Sources } from "@/lib/types"
 
 interface RemoveResult {
 	removed: string[]

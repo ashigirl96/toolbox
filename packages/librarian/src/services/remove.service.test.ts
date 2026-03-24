@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { normalizeRepoDisplayName } from "../lib/registries/repo"
-import type { Sources } from "../lib/types"
+import { normalizeRepoDisplayName } from "@/lib/registries/repo"
+import type { Sources } from "@/lib/types"
 
 /**
  * Tests the removeRepoItem normalization logic.

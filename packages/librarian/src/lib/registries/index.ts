@@ -1,11 +1,11 @@
 import { Result } from "better-result"
-import type { PackageSpec, ResolvedPackage } from "../types"
+import type { PackageSpec, ResolvedPackage } from "@/lib/types"
 import type {
 	PackageNotFoundError,
 	VersionNotFoundError,
 	NoRepoUrlError,
 	RegistryFetchError,
-} from "../errors"
+} from "@/lib/errors"
 import { resolveNpmPackage } from "./npm"
 import { resolvePyPIPackage } from "./pypi"
 import { resolveCrate } from "./crates"

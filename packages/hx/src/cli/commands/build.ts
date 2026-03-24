@@ -1,5 +1,5 @@
 import { defineCommand } from "@bunli/core"
-import { buildExtensions } from "../../build/builder.js"
+import { buildExtensions } from "@/build/builder.js"
 
 export default defineCommand({
 	name: "build",

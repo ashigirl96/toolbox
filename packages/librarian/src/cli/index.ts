@@ -3,11 +3,11 @@
 import { createCLI } from "@bunli/core"
 import { completionsPlugin } from "@bunli/plugin-completions"
 import { join } from "node:path"
-import fetchCommand from "./src/commands/fetch"
-import listCommand from "./src/commands/list"
-import removeCommand from "./src/commands/remove"
-import cleanCommand from "./src/commands/clean"
-import pathCommand from "./src/commands/path"
+import fetchCommand from "./commands/fetch"
+import listCommand from "./commands/list"
+import removeCommand from "./commands/remove"
+import cleanCommand from "./commands/clean"
+import pathCommand from "./commands/path"
 
 // Make `librarian zod` work as `librarian fetch zod`
 const subcommands = new Set([
@@ -33,8 +33,9 @@ if (firstArg && !subcommands.has(firstArg) && !firstArg.startsWith("-")) {
 // @bunli/core always loads bunli.config.ts from process.cwd().
 // When run from a directory with a foreign bunli.config.ts (e.g. hx-cli),
 // this causes ConfigLoadError. Temporarily switch to our own package dir.
+const packageRoot = join(import.meta.dir, "../..")
 const userCwd = process.cwd()
-process.chdir(import.meta.dir)
+process.chdir(packageRoot)
 
 const cli = await createCLI({
 	name: "librarian",
@@ -43,7 +44,7 @@ const cli = await createCLI({
 	plugins: [
 		completionsPlugin({
 			commandName: "librarian",
-			generatedPath: join(import.meta.dir, ".bunli/commands.gen.ts"),
+			generatedPath: join(packageRoot, ".bunli/commands.gen.ts"),
 		}),
 	],
 })

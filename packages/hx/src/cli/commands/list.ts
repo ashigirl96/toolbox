@@ -1,7 +1,7 @@
 import { defineCommand } from "@bunli/core"
 import * as path from "node:path"
-import { discoverExtensions } from "../../build/discover.js"
-import { readManifest } from "../../settings/manifest.js"
+import { discoverExtensions } from "@/build/discover.js"
+import { readManifest } from "@/settings/manifest.js"
 
 export default defineCommand({
 	name: "list",

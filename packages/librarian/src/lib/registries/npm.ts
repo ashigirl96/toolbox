@@ -4,8 +4,8 @@ import {
 	VersionNotFoundError,
 	NoRepoUrlError,
 	RegistryFetchError,
-} from "../errors"
-import type { RegistryResponse, ResolvedPackage } from "../types"
+} from "@/lib/errors"
+import type { RegistryResponse, ResolvedPackage } from "@/lib/types"
 
 const NPM_REGISTRY = "https://registry.npmjs.org"
 

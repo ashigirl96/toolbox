@@ -1,7 +1,7 @@
 import { defineCommand } from "@bunli/core"
 import * as fs from "node:fs"
 import * as path from "node:path"
-import { cleanSettings } from "../../settings/merger.js"
+import { cleanSettings } from "@/settings/merger.js"
 
 export default defineCommand({
 	name: "clean",

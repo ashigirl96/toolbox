@@ -1,5 +1,5 @@
-import { readSources } from "../lib/sources"
-import type { Sources } from "../lib/types"
+import { readSources } from "@/lib/sources"
+import type { Sources } from "@/lib/types"
 
 export async function listAll(cwd: string): Promise<Sources> {
 	const result = await readSources(cwd)

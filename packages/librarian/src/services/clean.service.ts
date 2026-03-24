@@ -1,8 +1,8 @@
 import { rm, readdir, rmdir } from "node:fs/promises"
 import { existsSync } from "node:fs"
-import { readSources, writeSources } from "../lib/sources"
-import { getDocsDir, getReposDir } from "../lib/paths"
-import type { PackageEntry, RepoEntry, Registry } from "../lib/types"
+import { readSources, writeSources } from "@/lib/sources"
+import { getDocsDir, getReposDir } from "@/lib/paths"
+import type { PackageEntry, RepoEntry, Registry } from "@/lib/types"
 
 export interface CleanOptions {
 	cwd: string

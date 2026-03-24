@@ -9,10 +9,9 @@
 		"directory": "packages/librarian"
 	},
 	"bin": {
-		"librarian": "./cli.ts"
+		"librarian": "src/cli/index.ts"
 	},
 	"files": [
-		"cli.ts",
 		"src",
 		"bunli.config.ts",
 		".bunli"
@@ -22,8 +21,8 @@
 		"access": "public"
 	},
 	"scripts": {
-		"dev": "bun run cli.ts",
-		"build": "bun build cli.ts --outdir dist --target bun",
+		"dev": "bun run src/cli/index.ts",
+		"build": "bun build src/cli/index.ts --outdir dist --target bun",
 		"test": "bun test",
 		"typecheck": "tsc --noEmit"
 	},

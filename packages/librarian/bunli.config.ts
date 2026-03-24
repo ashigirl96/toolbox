@@ -5,7 +5,7 @@ export default defineConfig({
 	version: "0.1.0",
 	description: "Fetch source code for packages to give coding agents deeper context",
 	commands: {
-		entry: "./cli.ts",
-		directory: "./src/commands",
+		entry: "./src/cli/index.ts",
+		directory: "./src/cli/commands",
 	},
 })

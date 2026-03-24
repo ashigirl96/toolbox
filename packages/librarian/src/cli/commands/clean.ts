@@ -1,7 +1,7 @@
 import { defineCommand, option } from "@bunli/core"
 import { z } from "zod"
-import { cleanSources } from "../services/clean.service"
-import type { Registry } from "../lib/types"
+import { cleanSources } from "@/services/clean.service"
+import type { Registry } from "@/lib/types"
 
 export default defineCommand({
 	name: "clean",

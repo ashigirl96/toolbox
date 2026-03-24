@@ -11,11 +11,11 @@ import type {
 } from "@bunli/core"
 import { createGeneratedHelpers, registerGeneratedStore } from "@bunli/core"
 
-import Clean from "../src/commands/clean.js"
-import Fetch from "../src/commands/fetch.js"
-import List from "../src/commands/list.js"
-import Path from "../src/commands/path.js"
-import Remove from "../src/commands/remove.js"
+import Clean from "../src/cli/commands/clean.js"
+import Fetch from "../src/cli/commands/fetch.js"
+import List from "../src/cli/commands/list.js"
+import Path from "../src/cli/commands/path.js"
+import Remove from "../src/cli/commands/remove.js"
 
 // Narrow list of command names to avoid typeof-cycles in types
 const names = ["clean", "fetch", "list", "path", "remove"] as const
@@ -48,11 +48,11 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 342,
-								end: 347,
+								start: 340,
+								end: 345,
 								loc: {
-									start: { line: 10, column: 46, index: 342 },
-									end: { line: 10, column: 51, index: 347 },
+									start: { line: 10, column: 46, index: 340 },
+									end: { line: 10, column: 51, index: 345 },
 								},
 								value: false,
 							},
@@ -75,11 +75,11 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 458,
-								end: 463,
+								start: 456,
+								end: 461,
 								loc: {
-									start: { line: 13, column: 43, index: 458 },
-									end: { line: 13, column: 48, index: 463 },
+									start: { line: 13, column: 43, index: 456 },
+									end: { line: 13, column: 48, index: 461 },
 								},
 								value: false,
 							},
@@ -102,11 +102,11 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 552,
-								end: 557,
+								start: 550,
+								end: 555,
 								loc: {
-									start: { line: 16, column: 41, index: 552 },
-									end: { line: 16, column: 46, index: 557 },
+									start: { line: 16, column: 41, index: 550 },
+									end: { line: 16, column: 46, index: 555 },
 								},
 								value: false,
 							},
@@ -129,11 +129,11 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 654,
-								end: 659,
+								start: 652,
+								end: 657,
 								loc: {
-									start: { line: 19, column: 42, index: 654 },
-									end: { line: 19, column: 47, index: 659 },
+									start: { line: 19, column: 42, index: 652 },
+									end: { line: 19, column: 47, index: 657 },
 								},
 								value: false,
 							},
@@ -156,11 +156,11 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 759,
-								end: 764,
+								start: 757,
+								end: 762,
 								loc: {
-									start: { line: 22, column: 44, index: 759 },
-									end: { line: 22, column: 49, index: 764 },
+									start: { line: 22, column: 44, index: 757 },
+									end: { line: 22, column: 49, index: 762 },
 								},
 								value: false,
 							},
@@ -170,7 +170,7 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 				validator: "(val) => true",
 			},
 		},
-		path: "./src/commands/clean",
+		path: "./src/cli/commands/clean",
 	},
 	fetch: {
 		name: "fetch",
@@ -191,11 +191,11 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 347,
-								end: 352,
+								start: 345,
+								end: 350,
 								loc: {
-									start: { line: 10, column: 44, index: 347 },
-									end: { line: 10, column: 49, index: 352 },
+									start: { line: 10, column: 44, index: 345 },
+									end: { line: 10, column: 49, index: 350 },
 								},
 								value: false,
 							},
@@ -205,7 +205,7 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 				validator: "(val) => true",
 			},
 		},
-		path: "./src/commands/fetch",
+		path: "./src/cli/commands/fetch",
 	},
 	list: {
 		name: "list",
@@ -225,11 +225,11 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 428,
-								end: 433,
+								start: 426,
+								end: 431,
 								loc: {
-									start: { line: 16, column: 42, index: 428 },
-									end: { line: 16, column: 47, index: 433 },
+									start: { line: 16, column: 42, index: 426 },
+									end: { line: 16, column: 47, index: 431 },
 								},
 								value: false,
 							},
@@ -239,7 +239,7 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 				validator: "(val) => true",
 			},
 		},
-		path: "./src/commands/list",
+		path: "./src/cli/commands/list",
 	},
 	path: {
 		name: "path",
@@ -262,11 +262,11 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 669,
-								end: 673,
+								start: 663,
+								end: 667,
 								loc: {
-									start: { line: 16, column: 45, index: 669 },
-									end: { line: 16, column: 49, index: 673 },
+									start: { line: 16, column: 45, index: 663 },
+									end: { line: 16, column: 49, index: 667 },
 								},
 								value: true,
 							},
@@ -276,13 +276,13 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 				validator: "(val) => true",
 			},
 		},
-		path: "./src/commands/path",
+		path: "./src/cli/commands/path",
 	},
 	remove: {
 		name: "remove",
 		description: "Remove fetched source code for packages or repos",
 		alias: "rm",
-		path: "./src/commands/remove",
+		path: "./src/cli/commands/remove",
 	},
 } as const
 

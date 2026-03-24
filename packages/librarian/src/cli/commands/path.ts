@@ -1,12 +1,12 @@
 import { defineCommand, option } from "@bunli/core"
 import { z } from "zod"
 import { join } from "node:path"
-import { listAll } from "../services/list.service"
-import { fetchAndPersist } from "../services/fetch.service"
-import { detectRegistry, hasExplicitRegistryPrefix } from "../lib/input"
-import { isRepoSpec, normalizeRepoDisplayName } from "../lib/registries/repo"
-import { getDocsDir } from "../lib/paths"
-import { createSpinner } from "../lib/spinner"
+import { listAll } from "@/services/list.service"
+import { fetchAndPersist } from "@/services/fetch.service"
+import { detectRegistry, hasExplicitRegistryPrefix } from "@/lib/input"
+import { isRepoSpec, normalizeRepoDisplayName } from "@/lib/registries/repo"
+import { getDocsDir } from "@/lib/paths"
+import { createSpinner } from "@/lib/spinner"
 
 export default defineCommand({
 	name: "path",

@@ -1,9 +1,9 @@
 import { defineCommand } from "@bunli/core"
 import { isCancel, multiselect } from "@clack/prompts"
 import * as path from "node:path"
-import { buildExtensions } from "../../build/builder.js"
-import { discoverExtensions } from "../../build/discover.js"
-import { readManifest, writeManifest } from "../../settings/manifest.js"
+import { buildExtensions } from "@/build/builder.js"
+import { discoverExtensions } from "@/build/discover.js"
+import { readManifest, writeManifest } from "@/settings/manifest.js"
 
 export default defineCommand({
 	name: "activate",

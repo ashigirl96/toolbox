@@ -1,6 +1,6 @@
 import { Result } from "better-result"
-import { RepoNotFoundError, RateLimitError, RegistryFetchError } from "../errors"
-import type { RepoSpec, ResolvedRepo } from "../types"
+import { RepoNotFoundError, RateLimitError, RegistryFetchError } from "@/lib/errors"
+import type { RepoSpec, ResolvedRepo } from "@/lib/types"
 
 const SUPPORTED_HOSTS = ["github.com", "gitlab.com", "bitbucket.org"]
 const DEFAULT_HOST = "github.com"

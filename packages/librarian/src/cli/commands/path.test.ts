@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { normalizeRepoDisplayName } from "../lib/registries/repo"
-import { detectRegistry, hasExplicitRegistryPrefix } from "../lib/input"
+import { normalizeRepoDisplayName } from "@/lib/registries/repo"
+import { detectRegistry, hasExplicitRegistryPrefix } from "@/lib/input"
 import { findEntry } from "./path"
 
 /**

@@ -1,6 +1,6 @@
 import { Result } from "better-result"
-import { PackageNotFoundError, NoRepoUrlError, RegistryFetchError } from "../errors"
-import type { ResolvedPackage } from "../types"
+import { PackageNotFoundError, NoRepoUrlError, RegistryFetchError } from "@/lib/errors"
+import type { ResolvedPackage } from "@/lib/types"
 
 const PYPI_API = "https://pypi.org/pypi"
 
