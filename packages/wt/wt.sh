@@ -1,0 +1,462 @@
+# wt — Interactive worktree/branch manager
+#
+# Source this file in your .zshrc or zsh plugin.
+# Keybinding: ctrl+q → interactive worktree/branch selector
+#
+# Commands:
+#   wt init [--replace]   — Generate .wt/setup hook template
+#   wt cd [name]          — cd into worktree (no args = repo root)
+#   wt rm [name] [-f]     — Remove worktree + branch
+
+# Resolve command paths at source time (zsh local PATH= doesn't reliably update command hash)
+_WT_GIT="$(command -v git)"
+_WT_FZF="$(command -v fzf)"
+_WT_GUM="$(command -v gum 2>/dev/null)"
+_WT_MKDIR="$(command -v mkdir)"
+_WT_SLEEP="$(command -v sleep)"
+_WT_REALPATH="$(command -v realpath)"
+
+# ── Helpers ──────────────────────────────────────────────────────────
+
+_wt_repo_root() {
+  local git_common_dir
+  git_common_dir="$("$_WT_GIT" rev-parse --git-common-dir 2>/dev/null)" || return 1
+  "$_WT_REALPATH" "$(dirname "$git_common_dir")"
+}
+
+_wt_safe_name() {
+  echo "${1//\//-}"
+}
+
+_wt_worktree_dir() {
+  local repo_root="$1"
+  local safe_name="$(_wt_safe_name "$2")"
+  echo "$repo_root/.worktrees/$safe_name"
+}
+
+# Detect branch name from current worktree directory
+_wt_detect_worktree_branch() {
+  local repo_root="$1"
+  if [[ "$PWD" == */.worktrees/* ]]; then
+    local safe_name="${PWD##*/.worktrees/}"
+    safe_name="${safe_name%%/*}"
+    local wt_dir="$repo_root/.worktrees/$safe_name"
+    "$_WT_GIT" -C "$repo_root" worktree list --porcelain \
+      | command grep -A2 "^worktree ${wt_dir}$" \
+      | command grep '^branch ' \
+      | command sed 's|^branch refs/heads/||'
+  fi
+}
+
+# Wrapper: gum input with fallback
+_wt_input() {
+  if [[ -n "$_WT_GUM" ]]; then
+    "$_WT_GUM" input "$@"
+  else
+    local placeholder=""
+    local next_is_placeholder=false
+    for arg in "$@"; do
+      if $next_is_placeholder; then
+        placeholder="$arg"
+        next_is_placeholder=false
+      elif [[ "$arg" == "--placeholder" ]]; then
+        next_is_placeholder=true
+      elif [[ "$arg" == --placeholder=* ]]; then
+        placeholder="${arg#--placeholder=}"
+      fi
+    done
+    local val
+    read "val?${placeholder:+$placeholder: }" && echo "$val"
+  fi
+}
+
+# Wrapper: gum spin with fallback (all output to stderr to avoid polluting result capture)
+_wt_spin() {
+  if [[ -n "$_WT_GUM" ]]; then
+    "$_WT_GUM" spin "$@" >&2
+  else
+    # Strip gum flags, find -- separator, run the rest
+    local found_sep=false
+    local cmd=()
+    for arg in "$@"; do
+      if $found_sep; then
+        cmd+=("$arg")
+      elif [[ "$arg" == "--" ]]; then
+        found_sep=true
+      fi
+    done
+    "${cmd[@]}" >&2
+  fi
+}
+
+# Wrapper: gum confirm with fallback (TUI to stderr to avoid polluting result capture)
+_wt_confirm() {
+  if [[ -n "$_WT_GUM" ]]; then
+    "$_WT_GUM" confirm "$@" >&2
+  else
+    local response
+    read "response?$1 (y/N): "
+    [[ "$response" == [yY]* ]]
+  fi
+}
+
+# ── List Generator ───────────────────────────────────────────────────
+
+_wt_list_items() {
+  local repo_root="$1"
+  local current_dir="$PWD"
+
+  # Collect worktree branches into associative array
+  local -A wt_branches
+
+  local wt_path="" wt_branch="" wt_head=""
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*)
+        wt_path="${line#worktree }"
+        ;;
+      "HEAD "*)
+        wt_head="${line#HEAD }"
+        wt_head="${wt_head:0:7}"
+        ;;
+      "branch "*)
+        wt_branch="${line#branch refs/heads/}"
+        wt_branches[$wt_branch]=1
+        ;;
+      "detached")
+        wt_branch="(detached)"
+        ;;
+      "")
+        if [[ -n "$wt_path" && -n "$wt_branch" ]]; then
+          local marker=" "
+          [[ "$wt_path" == "$current_dir" ]] && marker="*"
+          local display_path="${wt_path/#$HOME/~}"
+          printf "WT\t%s\t%s\t\033[32m%s %s\033[0m  \033[2m%s  %s\033[0m\n" \
+            "$wt_branch" "$wt_path" "$marker" "$wt_branch" "$display_path" "$wt_head"
+        fi
+        wt_path="" wt_branch="" wt_head=""
+        ;;
+    esac
+  done < <("$_WT_GIT" -C "$repo_root" worktree list --porcelain; echo "")
+
+  # Branches not already checked out as worktrees
+  while IFS= read -r line; do
+    # Strip leading whitespace and markers
+    line="${line#  }"
+    line="${line#\* }"
+    line="${line#+ }"
+    # Strip remote tracking info: "branch abc123 [origin/main]" -> just branch name
+    line="${line%% \[*}"
+    [[ -z "$line" ]] && continue
+    # Skip if this branch is already a worktree
+    [[ -n "${wt_branches[$line]+x}" ]] && continue
+    printf "BR\t%s\t\t\033[34m  %s\033[0m\n" "$line" "$line"
+  done < <("$_WT_GIT" -C "$repo_root" branch --no-color 2>/dev/null)
+
+  # New worktree entry
+  printf "NEW\tnew-worktree\t\t\033[33m+ New worktree\033[0m\n"
+}
+
+# ── Interactive UI ───────────────────────────────────────────────────
+
+_wt_interactive() {
+  local repo_root
+  repo_root="$(_wt_repo_root)" || return 1
+
+  local initial_dir="$PWD"
+  local result_action=""
+
+  # Preview script (inline for fzf --preview) — uses absolute git path
+  local preview_cmd
+  preview_cmd='
+    IFS=$'"'"'\t'"'"' read -r type branch path display <<< {}
+    if [[ "$type" == "WT" ]]; then
+      printf "\033[1;32mWorktree: %s\033[0m\nPath: %s\n\n" "$branch" "$path"
+      printf "\033[1m--- Status ---\033[0m\n"
+      '"$_WT_GIT"' -C "$path" status -sb 2>/dev/null
+      printf "\n\033[1m--- Recent commits ---\033[0m\n"
+      '"$_WT_GIT"' -C "$path" log --oneline -8 2>/dev/null
+    elif [[ "$type" == "BR" ]]; then
+      printf "\033[1;34mBranch: %s\033[0m\n\n" "$branch"
+      printf "\033[1m--- Recent commits ---\033[0m\n"
+      '"$_WT_GIT"' -C "'"$repo_root"'" log --oneline -10 "$branch" 2>/dev/null
+    else
+      printf "\033[1;33mCreate a new worktree\033[0m\n\n"
+      printf "Press Enter to create a new worktree from current HEAD.\n"
+      printf "You will be prompted for a name.\n"
+    fi
+  '
+
+  while true; do
+    local fzf_output
+    fzf_output=$(_wt_list_items "$repo_root" | "$_WT_FZF" \
+      --ansi \
+      --expect=ctrl-d,ctrl-o \
+      --delimiter=$'\t' \
+      --with-nth=4 \
+      --nth=2 \
+      --no-sort \
+      --layout=reverse \
+      --border=rounded \
+      --prompt='worktree> ' \
+      --header='enter:select  C-d:delete  C-o:claude  esc:cancel' \
+      --header-first \
+      --preview="$preview_cmd" \
+      --preview-window='right:50%:wrap:border-left' \
+      --highlight-line \
+      --color='header:italic:dim' \
+    )
+    local exit_code=$?
+
+    # Esc or ctrl-c
+    if [[ $exit_code -ne 0 ]]; then
+      if [[ ! -d "$initial_dir" ]]; then
+        result_action="cd:$repo_root"
+      fi
+      break
+    fi
+
+    local key selection type branch path
+    # Parse fzf output using zsh array splitting (no external commands)
+    local -a lines=("${(@f)fzf_output}")
+    key="${lines[1]}"
+    selection="${lines[2]}"
+
+    [[ -z "$selection" ]] && break
+
+    # Split tab-delimited fields using zsh parameter expansion
+    local -a fields=("${(@s/	/)selection}")
+    type="${fields[1]}"
+    branch="${fields[2]}"
+    path="${fields[3]}"
+
+    case "$key" in
+      ctrl-d)
+        # Force delete: only for worktrees
+        if [[ "$type" != "WT" ]]; then
+          continue
+        fi
+        _wt_spin --title "Removing $branch..." -- \
+          "$_WT_GIT" -C "$repo_root" worktree remove --force "$path"
+        "$_WT_GIT" -C "$repo_root" branch -D "$branch" &>/dev/null
+        continue
+        ;;
+      ctrl-o)
+        # Launch Claude in worktree
+        if [[ "$type" == "WT" ]]; then
+          result_action="claude:$path"
+        elif [[ "$type" == "NEW" ]]; then
+          local name
+          name=$(_wt_input --placeholder "worktree name" --header "New worktree + Claude")
+          if [[ -n "$name" ]]; then
+            local safe_name="$(_wt_safe_name "$name")"
+            local wt_dir="$(_wt_worktree_dir "$repo_root" "$name")"
+            "$_WT_MKDIR" -p "$repo_root/.worktrees"
+            local git_output
+            git_output=$("$_WT_GIT" -C "$repo_root" worktree add "$wt_dir" -b "$safe_name" 2>&1)
+            if [[ $? -eq 0 ]]; then
+              if [[ -x "$repo_root/.wt/setup" ]]; then
+                (cd "$wt_dir" && "$repo_root/.wt/setup") >&2
+              fi
+              result_action="claude:$wt_dir"
+            else
+              echo "$git_output" >&2
+              "$_WT_SLEEP" 1
+              continue
+            fi
+          else
+            continue
+          fi
+        else
+          continue
+        fi
+        break
+        ;;
+      "")
+        # Enter key
+        case "$type" in
+          WT)
+            result_action="cd:$path"
+            break
+            ;;
+          BR)
+            result_action="checkout:$branch"
+            break
+            ;;
+          NEW)
+            local name
+            name=$(_wt_input --placeholder "worktree name" --header "New worktree")
+            if [[ -n "$name" ]]; then
+              local safe_name="$(_wt_safe_name "$name")"
+              local wt_dir="$(_wt_worktree_dir "$repo_root" "$name")"
+              "$_WT_MKDIR" -p "$repo_root/.worktrees"
+              local git_output
+              git_output=$("$_WT_GIT" -C "$repo_root" worktree add "$wt_dir" -b "$safe_name" 2>&1)
+              local git_rc=$?
+              if [[ $git_rc -eq 0 ]]; then
+                # Run setup hook from repo root (worktrees don't have untracked files)
+                if [[ -x "$repo_root/.wt/setup" ]]; then
+                  (cd "$wt_dir" && "$repo_root/.wt/setup") >&2
+                fi
+                result_action="cd:$wt_dir"
+                break
+              else
+                echo "$git_output" >&2
+                "$_WT_SLEEP" 1
+              fi
+            fi
+            continue
+            ;;
+        esac
+        ;;
+    esac
+  done
+
+  # Write result to fd 3 (set up by the widget caller) to avoid xtrace/stdout pollution
+  print -u3 -- "$result_action"
+}
+
+# ── CLI Commands ─────────────────────────────────────────────────────
+
+_wt_init() {
+  local repo_root
+  repo_root="$(_wt_repo_root)" || { echo "Not in a git repo"; return 1; }
+
+  local setup_file="$repo_root/.wt/setup"
+  if [[ -f "$setup_file" ]] && [[ "$1" != "--replace" ]]; then
+    echo ".wt/setup already exists: $setup_file"
+    echo "Run 'wt init --replace' to regenerate."
+    return 1
+  fi
+
+  "$_WT_MKDIR" -p "$repo_root/.wt"
+  cat > "$setup_file" << 'SETUP'
+#!/bin/bash
+REPO_ROOT="$(git rev-parse --git-common-dir | xargs dirname)"
+# Symlink secrets (not in git)
+# ln -sf "$REPO_ROOT/.env" .env
+# Install dependencies
+# npm ci
+SETUP
+  chmod +x "$setup_file"
+  echo "Created $setup_file"
+  echo "Edit it to add your project-specific setup steps."
+}
+
+_wt_cd() {
+  local repo_root
+  repo_root="$(_wt_repo_root)" || { echo "Not in a git repo"; return 1; }
+
+  if [[ -z "$1" ]]; then
+    cd "$repo_root"
+    return
+  fi
+
+  local wt_dir
+  wt_dir="$(_wt_worktree_dir "$repo_root" "$1")"
+  if [[ ! -d "$wt_dir" ]]; then
+    echo "Worktree not found: $wt_dir"
+    return 1
+  fi
+  cd "$wt_dir"
+}
+
+_wt_rm() {
+  local force=false
+  local name=""
+  for arg in "$@"; do
+    case "$arg" in
+      -f|--force) force=true ;;
+      *) name="$arg" ;;
+    esac
+  done
+
+  local repo_root
+  repo_root="$(_wt_repo_root)" || { echo "Not in a git repo"; return 1; }
+
+  # No args: detect current worktree
+  if [[ -z "$name" ]]; then
+    name="$(_wt_detect_worktree_branch "$repo_root")"
+    if [[ -z "$name" ]]; then
+      echo "Usage: wt rm <name> [-f]  (or run from inside a worktree)"
+      return 1
+    fi
+  fi
+
+  local wt_dir
+  wt_dir="$(_wt_worktree_dir "$repo_root" "$name")"
+  if [[ ! -d "$wt_dir" ]]; then
+    echo "Worktree not found: $wt_dir"
+    return 1
+  fi
+
+  local remove_args=("$wt_dir")
+  if $force; then
+    remove_args=("--force" "${remove_args[@]}")
+  fi
+
+  if "$_WT_GIT" -C "$repo_root" worktree remove "${remove_args[@]}"; then
+    "$_WT_GIT" -C "$repo_root" branch -d "$name" 2>/dev/null
+    if [[ "$PWD" == "$wt_dir"* ]]; then
+      cd "$repo_root"
+    fi
+    echo "Removed worktree: $name"
+  else
+    echo "Failed to remove worktree: $name"
+    $force || echo "Hint: use 'wt rm -f $name' to force remove"
+    return 1
+  fi
+}
+
+wt() {
+  local cmd="$1"
+  shift 2>/dev/null
+
+  case "$cmd" in
+    init) _wt_init "$@" ;;
+    cd)   _wt_cd "$@" ;;
+    rm)   _wt_rm "$@" ;;
+    ""|--help|-h)
+      echo "Usage: wt <init|cd|rm>"
+      echo "       Press ctrl+q for interactive mode"
+      echo ""
+      echo "  init [--replace]   Generate .wt/setup hook template"
+      echo "  cd [name]          cd into worktree (no args = repo root)"
+      echo "  rm [name] [-f]     Remove worktree + branch"
+      return 0
+      ;;
+    *)
+      echo "Unknown command: $cmd"
+      echo "Run 'wt --help' for usage."
+      return 1
+      ;;
+  esac
+}
+
+# ── ZLE Widget ───────────────────────────────────────────────────────
+
+wt-interactive() {
+  # Use fd3 + tmpfile to pass result, avoiding xtrace/stdout pollution
+  local _wt_tmpfile="/tmp/.wt-result.$$"
+  : > "$_wt_tmpfile"
+  ( _wt_interactive ) 3>"$_wt_tmpfile"
+  local result="$(<"$_wt_tmpfile")"
+  command rm -f "$_wt_tmpfile"
+
+  if [[ -n "$result" ]]; then
+    local action="${result%%:*}"
+    local target="${result#*:}"
+    case "$action" in
+      cd)       BUFFER="cd ${target}" ;;
+      checkout) BUFFER="git checkout ${target}" ;;
+      claude)   BUFFER="cd ${target} && claude --dangerously-skip-permissions" ;;
+    esac
+    zle clear-screen
+    zle accept-line
+  else
+    zle clear-screen
+    zle reset-prompt
+  fi
+}
+zle -N wt-interactive
+bindkey '^q' wt-interactive
