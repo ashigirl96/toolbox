@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.worktrees/
+.cmux/
+.envrc
+docs/repos
+docs/memory/
+skills/hook-creator-workspace/
+.claude/hooks/
+.claude/settings.local.json
