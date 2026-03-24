@@ -18,5 +18,12 @@
 		"lefthook": "2.1.4",
 		"oxfmt": "latest",
 		"oxlint": "latest"
+	},
+	"catalog": {
+		"@bunli/core": "^0.8.2",
+		"@bunli/plugin-completions": "^0.3.4",
+		"zod": "^4.3.6",
+		"@types/bun": "latest",
+		"typescript": "5.9.3"
 	}
 }

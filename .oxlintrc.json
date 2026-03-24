@@ -1,5 +1,5 @@
 {
-	"ignorePatterns": ["dist/", ".claude/hooks/", "docs/"],
+	"ignorePatterns": ["dist/", ".claude/hooks/", "docs/", ".bunli/"],
 	"categories": {
 		"correctness": "error",
 		"pedantic": "error",

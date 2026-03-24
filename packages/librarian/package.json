@@ -1,0 +1,44 @@
+{
+	"name": "@dawkinsuke/librarian",
+	"version": "0.1.0",
+	"description": "Fetch source code for packages to give AI coding agents deeper context",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ashigirl96/toolbox.git",
+		"directory": "packages/librarian"
+	},
+	"bin": {
+		"librarian": "./cli.ts"
+	},
+	"files": [
+		"cli.ts",
+		"src",
+		"bunli.config.ts",
+		".bunli"
+	],
+	"type": "module",
+	"publishConfig": {
+		"access": "public"
+	},
+	"scripts": {
+		"dev": "bun run cli.ts",
+		"build": "bun build cli.ts --outdir dist --target bun",
+		"test": "bun test",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@bunli/core": "catalog:",
+		"@bunli/plugin-completions": "catalog:",
+		"better-result": "latest",
+		"simple-git": "latest",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@types/bun": "catalog:",
+		"typescript": "catalog:"
+	},
+	"engines": {
+		"bun": ">=1.0.0"
+	}
+}

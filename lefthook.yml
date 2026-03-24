@@ -3,8 +3,11 @@ pre-push:
   commands:
     ci-check:
       run: bun run ci:check
-    typecheck:
+    typecheck-hx:
       root: packages/hx/
+      run: bun run typecheck
+    typecheck-librarian:
+      root: packages/librarian/
       run: bun run typecheck
     test:
       run: bun test
