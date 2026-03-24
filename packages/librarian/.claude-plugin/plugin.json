@@ -1,0 +1,12 @@
+{
+	"name": "librarian",
+	"description": "Explore GitHub repositories by fetching source code locally with `librarian` CLI. Gives AI coding agents deeper context than documentation-based tools.",
+	"version": "0.1.0",
+	"author": {
+		"name": "ashigirl96",
+		"url": "https://github.com/ashigirl96"
+	},
+	"repository": "https://github.com/ashigirl96/toolbox",
+	"license": "MIT",
+	"keywords": ["github", "repository", "explorer", "source-code", "librarian", "ghq"]
+}

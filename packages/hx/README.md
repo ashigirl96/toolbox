@@ -23,7 +23,7 @@ Optionally, install the Claude Code plugin so Claude can create hooks for you in
 ```bash
 # In Claude Code
 /plugin marketplace add ashigirl96/hx-cli
-/plugin install hook-creator@dawkinsuke-hx-cli
+/plugin install hx@dawkinsuke-hx-cli
 ```
 
 ## Quick Start
@@ -31,7 +31,7 @@ Optionally, install the Claude Code plugin so Claude can create hooks for you in
 With the plugin installed, ask Claude to create hooks in natural language:
 
 ```
-> /hook-creator Create a hook that blocks git push
+> /hx:hook-creator Create a hook that blocks git push
 ```
 
 This generates `.claude/extensions/block-push/index.ts`:
