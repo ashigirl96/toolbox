@@ -1,7 +1,9 @@
 {
 	"name": "toolbox",
 	"private": true,
-	"workspaces": ["packages/*"],
+	"workspaces": [
+		"packages/*"
+	],
 	"scripts": {
 		"check": "oxlint --fix . && oxfmt --write .",
 		"ci:check": "oxlint . && oxfmt --check .",
@@ -11,8 +13,8 @@
 		"release": "changeset publish"
 	},
 	"devDependencies": {
-		"@changesets/cli": "latest",
 		"@changesets/changelog-github": "latest",
+		"@changesets/cli": "latest",
 		"lefthook": "2.1.4",
 		"oxfmt": "latest",
 		"oxlint": "latest"

@@ -5,7 +5,8 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/ashigirl96/hx-cli.git"
+		"url": "git+https://github.com/ashigirl96/toolbox.git",
+		"directory": "packages/hx"
 	},
 	"bin": {
 		"hx": "src/cli/index.ts"
@@ -26,11 +27,7 @@
 	},
 	"scripts": {
 		"test": "bun test",
-		"check": "oxlint --fix . && oxfmt --write .",
-		"ci:check": "oxlint . && oxfmt --check .",
-		"typecheck": "tsc --noEmit",
-		"prepare": "lefthook install",
-		"release": "GITHUB_TOKEN=$(gh auth token) release-it --increment=patch"
+		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
 		"@bunli/core": "^0.8.2",
@@ -39,12 +36,9 @@
 	},
 	"devDependencies": {
 		"@anthropic-ai/claude-agent-sdk": "latest",
+		"@clack/prompts": "^1.1.0",
 		"@types/bun": "latest",
 		"bunli": "0.8.2",
-		"lefthook": "2.1.4",
-		"oxfmt": "latest",
-		"oxlint": "latest",
-		"release-it": "19.2.4",
 		"typescript": "5.9.3"
 	},
 	"peerDependencies": {

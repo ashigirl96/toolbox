@@ -4,6 +4,7 @@ pre-push:
     ci-check:
       run: bun run ci:check
     typecheck:
+      root: packages/hx/
       run: bun run typecheck
     test:
-      run: bun run test
+      run: bun test

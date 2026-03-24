@@ -6,7 +6,7 @@
 		"name": "ashigirl96",
 		"url": "https://github.com/ashigirl96"
 	},
-	"repository": "https://github.com/ashigirl96/hx-cli",
+	"repository": "https://github.com/ashigirl96/toolbox",
 	"license": "MIT",
 	"keywords": ["hooks", "claude-code", "hx-cli", "typescript", "extensions"]
 }
