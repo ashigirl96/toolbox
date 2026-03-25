@@ -32,12 +32,12 @@ Press `ctrl+q` anywhere inside a git repo. You'll see an interactive list:
 └───────────────────────────────────────────────────┘
 ```
 
-| Key | Action |
-|-----|--------|
-| `Enter` | Worktree → cd. Branch → checkout. New → create worktree + action menu |
-| `ctrl+d` | Force delete worktree + branch |
+| Key      | Action                                                                 |
+| -------- | ---------------------------------------------------------------------- |
+| `Enter`  | Worktree → cd. Branch → checkout. New → create worktree + action menu  |
+| `ctrl+d` | Force delete worktree + branch                                         |
 | `ctrl+o` | New → create worktree + action menu. Existing worktree → launch Claude |
-| `Esc` | Cancel (if you deleted the current worktree, returns to repo root) |
+| `Esc`    | Cancel (if you deleted the current worktree, returns to repo root)     |
 
 Right pane shows `git status` and recent commits for the focused item.
 
@@ -67,11 +67,11 @@ Open worktree
   3) cd
 ```
 
-| Choice | Action |
-|--------|--------|
+| Choice              | Action                                                              |
+| ------------------- | ------------------------------------------------------------------- |
 | `claude (template)` | Pipe rendered template into `claude --dangerously-skip-permissions` |
-| `claude` | Launch `claude --dangerously-skip-permissions` |
-| `cd` | Just cd into the worktree |
+| `claude`            | Launch `claude --dangerously-skip-permissions`                      |
+| `cd`                | Just cd into the worktree                                           |
 
 ## Template
 

@@ -7,7 +7,13 @@ import { resolvePackage } from "@/lib/registries/index"
 import { parseRepoSpec, resolveRepo } from "@/lib/registries/repo"
 import { detectInstalledVersion } from "@/lib/version"
 import { cloneAtTag, cloneAtRef, cloneDefault, removeGitDir } from "@/lib/git"
-import { getDocsDir, getRepoPath, getRepoRelativePath, getRepoDisplayName, getReposDir } from "@/lib/paths"
+import {
+	getDocsDir,
+	getRepoPath,
+	getRepoRelativePath,
+	getRepoDisplayName,
+	getReposDir,
+} from "@/lib/paths"
 import { readSources, writeSources, mergeFetchResults } from "@/lib/sources"
 import { ensureGitignore } from "@/lib/gitignore"
 import { ensureTsconfigExclude } from "@/lib/tsconfig-patch"

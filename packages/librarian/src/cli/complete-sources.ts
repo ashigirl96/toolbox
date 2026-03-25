@@ -25,21 +25,19 @@ export function tryCompleteSourceNames(cwd: string): void {
 	if (process.argv[2] !== "complete" || process.argv[3] !== "--") return
 
 	const args = process.argv.slice(4)
-	if (args.length < 1) return
+	if (args.length === 0) return
 
 	const cmdName = args[0]!
 	if (!COMMANDS_WITH_SOURCE_COMPLETIONS.has(cmdName)) return
 
 	// If the current word starts with "-", let the plugin handle flag completion
-	const lastArg = args[args.length - 1]
+	const lastArg = args.at(-1)
 	if (lastArg?.startsWith("-")) return
 
 	// Determine the partial word being typed and already-selected items
 	const isNewWord = lastArg === ""
-	const partial = isNewWord ? "" : (args.length > 1 ? lastArg ?? "" : "")
-	const alreadySelected = new Set(
-		args.slice(1, isNewWord ? -1 : args.length - 1),
-	)
+	const partial = isNewWord ? "" : args.length > 1 ? (lastArg ?? "") : ""
+	const alreadySelected = new Set(args.slice(1, isNewWord ? -1 : args.length - 1))
 
 	const sourcesPath = join(cwd, "docs", "sources.json")
 	if (existsSync(sourcesPath)) {
