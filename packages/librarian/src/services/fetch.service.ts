@@ -15,7 +15,7 @@ import {
 	getReposDir,
 } from "@/lib/paths"
 import { readSources, writeSources, mergeFetchResults } from "@/lib/sources"
-import { ensureGitignore } from "@/lib/gitignore"
+import { ensureGitignore, ensureGlobalGitignore } from "@/lib/gitignore"
 import { ensureTsconfigExclude } from "@/lib/tsconfig-patch"
 import { getFileModificationPermission, setFileModificationPermission } from "@/lib/settings"
 import { InvalidInputError, type LibrarianError } from "@/lib/errors"
@@ -149,6 +149,8 @@ export async function fetchAndPersist(
 	spec: string,
 	ctx: FetchContext,
 ): Promise<Result<FetchedSource, LibrarianError>> {
+	await ensureGlobalGitignore()
+
 	const inputType = detectInputType(spec)
 	const result = inputType === "repo" ? await fetchRepo(spec, ctx) : await fetchPackage(spec, ctx)
 
@@ -171,6 +173,7 @@ export async function fetchAll(
 	const failed: Array<{ spec: string; error: LibrarianError }> = []
 
 	await handleFileModifications(ctx)
+	await ensureGlobalGitignore()
 
 	for (const spec of specs) {
 		const inputType = detectInputType(spec)
