@@ -3,11 +3,13 @@
 import { createCLI } from "@bunli/core"
 import { completionsPlugin } from "@bunli/plugin-completions"
 import { join } from "node:path"
+import { tryCompleteSourceNames } from "./complete-sources"
 import fetchCommand from "./commands/fetch"
 import listCommand from "./commands/list"
 import removeCommand from "./commands/remove"
 import cleanCommand from "./commands/clean"
 import pathCommand from "./commands/path"
+import pullCommand from "./commands/pull"
 
 // Make `librarian zod` work as `librarian fetch zod`
 const subcommands = new Set([
@@ -17,6 +19,7 @@ const subcommands = new Set([
 	"rm",
 	"clean",
 	"path",
+	"pull",
 	"completions",
 	"complete",
 	"help",
@@ -52,10 +55,15 @@ const cli = await createCLI({
 // Restore original CWD so commands can resolve paths correctly
 process.chdir(userCwd)
 
+// Handle positional tab-completions for commands that accept source names.
+// Must run before cli.run() to intercept the completion protocol.
+tryCompleteSourceNames(userCwd)
+
 cli.command(fetchCommand)
 cli.command(listCommand)
 cli.command(removeCommand)
 cli.command(cleanCommand)
 cli.command(pathCommand)
+cli.command(pullCommand)
 
 await cli.run()

@@ -1,12 +1,13 @@
 import { Result } from "better-result"
 import { existsSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
+import { join } from "node:path"
 import { detectInputType, parsePackageSpec } from "@/lib/input"
 import { resolvePackage } from "@/lib/registries/index"
 import { parseRepoSpec, resolveRepo } from "@/lib/registries/repo"
 import { detectInstalledVersion } from "@/lib/version"
 import { cloneAtTag, cloneAtRef, cloneDefault, removeGitDir } from "@/lib/git"
-import { getRepoPath, getRepoRelativePath, getRepoDisplayName, getReposDir } from "@/lib/paths"
+import { getDocsDir, getRepoPath, getRepoRelativePath, getRepoDisplayName, getReposDir } from "@/lib/paths"
 import { readSources, writeSources, mergeFetchResults } from "@/lib/sources"
 import { ensureGitignore } from "@/lib/gitignore"
 import { ensureTsconfigExclude } from "@/lib/tsconfig-patch"
@@ -185,6 +186,52 @@ export async function fetchAll(
 	}
 
 	return { succeeded, failed }
+}
+
+interface PullContext {
+	cwd: string
+	onLog: (msg: string) => void
+}
+
+interface PullResult {
+	succeeded: FetchedSource[]
+	failed: Array<{ spec: string; error: LibrarianError }>
+	skipped: number
+}
+
+export async function pullMissing(ctx: PullContext): Promise<PullResult> {
+	const sourcesResult = await readSources(ctx.cwd)
+	if (sourcesResult.isErr()) {
+		return { succeeded: [], failed: [], skipped: 0 }
+	}
+
+	const sources = sourcesResult.unwrap()
+	const docsDir = getDocsDir(ctx.cwd)
+	const specs: string[] = []
+	let skipped = 0
+
+	for (const pkg of sources.packages) {
+		if (!existsSync(join(docsDir, pkg.path))) {
+			specs.push(`${pkg.registry}:${pkg.name}@${pkg.version}`)
+		} else {
+			skipped++
+		}
+	}
+
+	for (const repo of sources.repos) {
+		if (!existsSync(join(docsDir, repo.path))) {
+			specs.push(`${repo.name}@${repo.version}`)
+		} else {
+			skipped++
+		}
+	}
+
+	if (specs.length === 0) {
+		return { succeeded: [], failed: [], skipped }
+	}
+
+	const { succeeded, failed } = await fetchAll(specs, ctx)
+	return { succeeded, failed, skipped }
 }
 
 async function handleFileModifications(ctx: FetchContext): Promise<void> {
