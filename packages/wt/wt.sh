@@ -275,13 +275,14 @@ _wt_interactive() {
 
     case "$key" in
       ctrl-d)
-        # Force delete: only for worktrees
-        if [[ "$type" != "WT" ]]; then
-          continue
+        if [[ "$type" == "WT" ]]; then
+          _wt_spin --title "Removing $branch..." -- \
+            "$_WT_GIT" -C "$repo_root" worktree remove --force "$path"
+          "$_WT_GIT" -C "$repo_root" branch -D "$branch" &>/dev/null
+        elif [[ "$type" == "BR" ]]; then
+          _wt_spin --title "Deleting branch $branch..." -- \
+            "$_WT_GIT" -C "$repo_root" branch -D "$branch"
         fi
-        _wt_spin --title "Removing $branch..." -- \
-          "$_WT_GIT" -C "$repo_root" worktree remove --force "$path"
-        "$_WT_GIT" -C "$repo_root" branch -D "$branch" &>/dev/null
         continue
         ;;
       ctrl-o)
