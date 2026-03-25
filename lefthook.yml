@@ -1,3 +1,9 @@
+pre-commit:
+  commands:
+    check:
+      run: bun run check
+      stage_fixed: true
+
 pre-push:
   parallel: true
   commands:
