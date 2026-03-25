@@ -36,9 +36,9 @@ Press `ctrl+q` anywhere inside a git repo. You'll see an interactive list:
 
 | Key | Action |
 |-----|--------|
-| `Enter` | Worktree → cd. Branch → checkout. New → create worktree |
+| `Enter` | Worktree → cd. Branch → checkout. New → create worktree + action menu |
 | `ctrl+d` | Force delete worktree + branch |
-| `ctrl+o` | cd into worktree and launch `claude --dangerously-skip-permissions` |
+| `ctrl+o` | New → create worktree + action menu. Existing worktree → launch Claude |
 | `Esc` | Cancel (if you deleted the current worktree, returns to repo root) |
 
 Right pane shows `git status` and recent commits for the focused item.
@@ -56,6 +56,37 @@ Creates `.wt/setup` — a script that runs automatically when a new worktree is 
 REPO_ROOT="$(git rev-parse --git-common-dir | xargs dirname)"
 ln -sf "$REPO_ROOT/.env" .env
 npm ci
+```
+
+### Post-Create Action Menu
+
+When a new worktree is created, you'll see a menu to choose how to open it:
+
+```
+Open worktree
+  1) claude (template)   ← only shown when .wt/template exists
+  2) claude
+  3) cd
+```
+
+| Choice | Action |
+|--------|--------|
+| `claude (template)` | Pipe rendered template into `claude --dangerously-skip-permissions` |
+| `claude` | Launch `claude --dangerously-skip-permissions` |
+| `cd` | Just cd into the worktree |
+
+## Template
+
+Create `.wt/template` to define an initial prompt for Claude sessions. Use `$WT_NAME` as a placeholder for the worktree/branch name:
+
+```
+Start implementing the feature for branch $WT_NAME
+```
+
+When "claude (template)" is selected, `$WT_NAME` is replaced with the actual worktree name and piped into Claude:
+
+```bash
+echo 'Start implementing the feature for branch fix-auth' | claude --dangerously-skip-permissions
 ```
 
 ## CLI

@@ -100,6 +100,49 @@ _wt_confirm() {
   fi
 }
 
+# Wrapper: gum choose with fallback
+_wt_choose() {
+  if [[ -n "$_WT_GUM" ]]; then
+    "$_WT_GUM" choose "$@"
+  else
+    local -a options=()
+    local header="" skip_next=false
+    for arg in "$@"; do
+      if $skip_next; then header="$arg"; skip_next=false
+      elif [[ "$arg" == "--header" ]]; then skip_next=true
+      elif [[ "$arg" == --header=* ]]; then header="${arg#--header=}"
+      elif [[ "$arg" != --* ]]; then options+=("$arg")
+      fi
+    done
+    [[ -n "$header" ]] && echo "$header" >&2
+    local i=1
+    for opt in "${options[@]}"; do echo "  $i) $opt" >&2; ((i++)); done
+    local choice
+    read "choice?Pick [1-${#options[@]}]: "
+    if [[ "$choice" -ge 1 && "$choice" -le ${#options[@]} ]] 2>/dev/null; then
+      echo "${options[$choice]}"
+    fi
+  fi
+}
+
+# Post-creation action menu. Prints result_action to stdout.
+# Args: $1=repo_root  $2=safe_name  $3=wt_dir
+_wt_post_create_action() {
+  local repo_root="$1" safe_name="$2" wt_dir="$3"
+  local -a choices=()
+  [[ -f "$repo_root/.wt/template" ]] && choices+=("claude (template)")
+  choices+=("claude" "cd")
+
+  local choice
+  choice=$(_wt_choose --header "Open worktree" "${choices[@]}")
+
+  case "$choice" in
+    "claude (template)") echo "claude-tpl:${safe_name}:${wt_dir}" ;;
+    "claude")            echo "claude:${wt_dir}" ;;
+    *)                   echo "cd:${wt_dir}" ;;
+  esac
+}
+
 # ── List Generator ───────────────────────────────────────────────────
 
 _wt_list_items() {
@@ -258,7 +301,7 @@ _wt_interactive() {
               if [[ -x "$repo_root/.wt/setup" ]]; then
                 (cd "$wt_dir" && "$repo_root/.wt/setup") >&2
               fi
-              result_action="claude:$wt_dir"
+              result_action=$(_wt_post_create_action "$repo_root" "$safe_name" "$wt_dir")
             else
               echo "$git_output" >&2
               "$_WT_SLEEP" 1
@@ -298,7 +341,7 @@ _wt_interactive() {
                 if [[ -x "$repo_root/.wt/setup" ]]; then
                   (cd "$wt_dir" && "$repo_root/.wt/setup") >&2
                 fi
-                result_action="cd:$wt_dir"
+                result_action=$(_wt_post_create_action "$repo_root" "$safe_name" "$wt_dir")
                 break
               else
                 echo "$git_output" >&2
@@ -450,6 +493,16 @@ wt-interactive() {
       cd)       BUFFER="cd ${target}" ;;
       checkout) BUFFER="git checkout ${target}" ;;
       claude)   BUFFER="cd ${target} && claude --dangerously-skip-permissions" ;;
+      claude-tpl)
+        local wt_name="${target%%:*}"
+        local wt_path="${target#*:}"
+        local _repo_root
+        _repo_root="$("$_WT_REALPATH" "$(dirname "$("$_WT_GIT" -C "$wt_path" rev-parse --git-common-dir 2>/dev/null)")")"
+        local tpl_path="$_repo_root/.wt/template"
+        local content
+        content="$(command sed "s/\$WT_NAME/$wt_name/g; s/\${WT_NAME}/$wt_name/g" "$tpl_path")"
+        BUFFER="cd ${wt_path} && echo ${(q)content} | claude --dangerously-skip-permissions"
+        ;;
     esac
     zle clear-screen
     zle accept-line
