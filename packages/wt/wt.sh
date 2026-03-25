@@ -451,21 +451,88 @@ _wt_rm() {
   fi
 }
 
+_wt_merge() {
+  local branch=""
+  local squash=false
+  for arg in "$@"; do
+    case "$arg" in
+      --squash) squash=true ;;
+      *) branch="$arg" ;;
+    esac
+  done
+
+  local repo_root
+  repo_root="$(_wt_repo_root)" || { echo "Not in a git repo"; return 1; }
+
+  # No branch arg: detect from current worktree
+  if [[ -z "$branch" ]]; then
+    branch="$(_wt_detect_worktree_branch "$repo_root")"
+    if [[ -z "$branch" ]]; then
+      echo "Usage: wt merge <branch> [--squash]"
+      echo "  (or run from inside a worktree)"
+      return 1
+    fi
+  fi
+
+  local wt_dir
+  wt_dir="$(_wt_worktree_dir "$repo_root" "$branch")"
+  if [[ ! -d "$wt_dir" ]]; then
+    echo "Worktree not found: $wt_dir"
+    return 1
+  fi
+
+  # Check for uncommitted changes in the worktree
+  if ! "$_WT_GIT" -C "$wt_dir" diff --quiet 2>/dev/null || \
+     ! "$_WT_GIT" -C "$wt_dir" diff --cached --quiet 2>/dev/null; then
+    echo "Worktree has uncommitted changes: $wt_dir"
+    echo "Commit or stash them before merging."
+    return 1
+  fi
+
+  # Determine target branch in main checkout
+  local target_branch
+  target_branch="$("$_WT_GIT" -C "$repo_root" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+  if [[ -z "$target_branch" ]]; then
+    echo "Could not determine branch in main checkout."
+    return 1
+  fi
+
+  if [[ "$branch" == "$target_branch" ]]; then
+    echo "Cannot merge '$branch' into itself."
+    return 1
+  fi
+
+  cd "$repo_root"
+  echo "Merging '$branch' into '$target_branch'..."
+
+  if $squash; then
+    "$_WT_GIT" merge --squash "$branch" || return 1
+    echo ""
+    echo "Squash merge staged. Review and commit:"
+    echo "  cd $repo_root && git commit"
+  else
+    "$_WT_GIT" merge "$branch" || return 1
+    echo "Merged '$branch' into '$target_branch'."
+  fi
+}
+
 wt() {
   local cmd="$1"
   shift 2>/dev/null
 
   case "$cmd" in
-    init) _wt_init "$@" ;;
-    cd)   _wt_cd "$@" ;;
-    rm)   _wt_rm "$@" ;;
+    init)  _wt_init "$@" ;;
+    cd)    _wt_cd "$@" ;;
+    rm)    _wt_rm "$@" ;;
+    merge) _wt_merge "$@" ;;
     ""|--help|-h)
-      echo "Usage: wt <init|cd|rm>"
+      echo "Usage: wt <init|cd|merge|rm>"
       echo "       Press ctrl+q for interactive mode"
       echo ""
-      echo "  init [--replace]   Generate .wt/setup hook template"
-      echo "  cd [name]          cd into worktree (no args = repo root)"
-      echo "  rm [name] [-f]     Remove worktree + branch"
+      echo "  init [--replace]        Generate .wt/setup hook template"
+      echo "  cd [name]               cd into worktree (no args = repo root)"
+      echo "  merge [name] [--squash] Merge worktree branch into main checkout"
+      echo "  rm [name] [-f]          Remove worktree + branch"
       return 0
       ;;
     *)
@@ -513,3 +580,47 @@ wt-interactive() {
 }
 zle -N wt-interactive
 bindkey '^q' wt-interactive
+
+# ── Completion ────────────────────────────────────────────────────────
+
+_wt_completion() {
+  local -a subcmds=(
+    'init:Generate .wt/setup hook template'
+    'cd:cd into worktree'
+    'merge:Merge worktree branch into main checkout'
+    'rm:Remove worktree + branch'
+  )
+
+  # Helper: list worktree branch names
+  _wt_comp_worktrees() {
+    local repo_root
+    repo_root="$(_wt_repo_root 2>/dev/null)" || return
+    local -a names=()
+    local line
+    while IFS= read -r line; do
+      [[ "$line" == "branch "* ]] || continue
+      local b="${line#branch refs/heads/}"
+      names+=("$b")
+    done < <("$_WT_GIT" -C "$repo_root" worktree list --porcelain 2>/dev/null)
+    compadd -a names
+  }
+
+  if (( CURRENT == 2 )); then
+    _describe 'command' subcmds
+  else
+    case "${words[2]}" in
+      init)
+        compadd -- --replace
+        ;;
+      cd|rm)
+        _wt_comp_worktrees
+        [[ "${words[2]}" == "rm" ]] && compadd -- --force
+        ;;
+      merge)
+        _wt_comp_worktrees
+        compadd -- --squash
+        ;;
+    esac
+  fi
+}
+compdef _wt_completion wt

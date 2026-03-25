@@ -90,9 +90,28 @@ echo 'Start implementing the feature for branch fix-auth' | claude --dangerously
 ## CLI
 
 ```
-wt init [--replace]   Generate .wt/setup hook template
-wt cd [name]          cd into worktree (no args = repo root)
-wt rm [name] [-f]     Remove worktree + branch
+wt init [--replace]        Generate .wt/setup hook template
+wt cd [name]               cd into worktree (no args = repo root)
+wt merge [name] [--squash] Merge worktree branch into main checkout
+wt rm [name] [-f]          Remove worktree + branch
+```
+
+### `wt merge`
+
+Merge a worktree branch into the currently checked-out branch in the main repo:
+
+```bash
+wt merge fix-auth            # regular merge
+wt merge fix-auth --squash   # squash all commits into one staged changeset
+wt merge --squash            # auto-detect branch from current worktree
+```
+
+With `--squash`, changes are staged but not committed, so you can review and write a clean commit message. A typical workflow:
+
+```bash
+wt merge fix-auth --squash
+git commit -m "fix auth token refresh"
+wt rm fix-auth
 ```
 
 ## How It Works
