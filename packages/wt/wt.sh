@@ -324,7 +324,11 @@ _wt_interactive() {
             break
             ;;
           BR)
-            result_action="checkout:$branch"
+            if [[ "$initial_dir" == */.worktrees/* ]]; then
+              result_action="cd-checkout:${repo_root}:${branch}"
+            else
+              result_action="checkout:$branch"
+            fi
             break
             ;;
           NEW)
@@ -560,6 +564,11 @@ wt-interactive() {
     case "$action" in
       cd)       BUFFER="cd ${target}" ;;
       checkout) BUFFER="git checkout ${target}" ;;
+      cd-checkout)
+        local _dir="${target%%:*}"
+        local _branch="${target#*:}"
+        BUFFER="cd ${_dir} && git checkout ${_branch}"
+        ;;
       claude)   BUFFER="cd ${target} && claude --dangerously-skip-permissions" ;;
       claude-tpl)
         local wt_name="${target%%:*}"
