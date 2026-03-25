@@ -2,8 +2,6 @@
 
 Interactive worktree/branch manager for zsh — navigate, create, delete worktrees and launch Claude Code sessions with a single keybinding.
 
-Inspired by [cmux](https://github.com/craigsc/cmux).
-
 ```
 ctrl+q → pick a worktree or branch → done
 ```
@@ -103,6 +101,10 @@ wt rm [name] [-f]     Remove worktree + branch
 - fzf handles the interactive list with `--expect` for per-key actions
 - gum provides rich input (new worktree name) and spinner (deletion)
 - Result is passed to a zle widget via fd3 + tmpfile to avoid zsh xtrace pollution
+
+## Acknowledgements
+
+Inspired by [cmux](https://github.com/craigsc/cmux).
 
 ## License
 
