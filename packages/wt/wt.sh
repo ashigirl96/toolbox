@@ -212,13 +212,13 @@ _wt_interactive() {
   # Preview script (inline for fzf --preview) — uses absolute git path
   local preview_cmd
   preview_cmd='
-    IFS=$'"'"'\t'"'"' read -r type branch path display <<< {}
+    IFS=$'"'"'\t'"'"' read -r type branch item_path display <<< {}
     if [[ "$type" == "WT" ]]; then
-      printf "\033[1;32mWorktree: %s\033[0m\nPath: %s\n\n" "$branch" "$path"
+      printf "\033[1;32mWorktree: %s\033[0m\nPath: %s\n\n" "$branch" "$item_path"
       printf "\033[1m--- Status ---\033[0m\n"
-      '"$_WT_GIT"' -C "$path" status -sb 2>/dev/null
+      '"$_WT_GIT"' -C "$item_path" status -sb 2>/dev/null
       printf "\n\033[1m--- Recent commits ---\033[0m\n"
-      '"$_WT_GIT"' -C "$path" log --oneline -8 2>/dev/null
+      '"$_WT_GIT"' -C "$item_path" log --oneline -8 2>/dev/null
     elif [[ "$type" == "BR" ]]; then
       printf "\033[1;34mBranch: %s\033[0m\n\n" "$branch"
       printf "\033[1m--- Recent commits ---\033[0m\n"
@@ -259,7 +259,7 @@ _wt_interactive() {
       break
     fi
 
-    local key selection type branch path
+    local key selection type branch item_path
     # Parse fzf output using zsh array splitting (no external commands)
     local -a lines=("${(@f)fzf_output}")
     key="${lines[1]}"
@@ -271,14 +271,25 @@ _wt_interactive() {
     local -a fields=("${(@s/	/)selection}")
     type="${fields[1]}"
     branch="${fields[2]}"
-    path="${fields[3]}"
+    item_path="${fields[3]}"
 
     case "$key" in
       ctrl-d)
         if [[ "$type" == "WT" ]]; then
-          _wt_spin --title "Removing $branch..." -- \
-            "$_WT_GIT" -C "$repo_root" worktree remove --force "$path"
-          "$_WT_GIT" -C "$repo_root" branch -D "$branch" &>/dev/null
+          if [[ "$item_path" == "$repo_root" ]]; then
+            echo "Cannot delete main worktree: $item_path" >&2
+            echo "Checkout another branch/worktree, then delete '$branch'." >&2
+            "$_WT_SLEEP" 1
+            continue
+          fi
+          if _wt_spin --title "Removing $branch..." -- \
+            "$_WT_GIT" -C "$repo_root" worktree remove --force "$item_path"; then
+            if ! _wt_spin --title "Deleting branch $branch..." -- \
+              "$_WT_GIT" -C "$repo_root" branch -D "$branch"; then
+              echo "Removed worktree, but failed to delete branch '$branch'." >&2
+              "$_WT_SLEEP" 1
+            fi
+          fi
         elif [[ "$type" == "BR" ]]; then
           _wt_spin --title "Deleting branch $branch..." -- \
             "$_WT_GIT" -C "$repo_root" branch -D "$branch"
@@ -288,7 +299,7 @@ _wt_interactive() {
       ctrl-o)
         # Launch Claude in worktree
         if [[ "$type" == "WT" ]]; then
-          result_action="claude:$path"
+          result_action="claude:$item_path"
         elif [[ "$type" == "NEW" ]]; then
           local name
           name=$(_wt_input --placeholder "worktree name" --header "New worktree + Claude")
@@ -320,7 +331,7 @@ _wt_interactive() {
         # Enter key
         case "$type" in
           WT)
-            result_action="cd:$path"
+            result_action="cd:$item_path"
             break
             ;;
           BR)

@@ -39,6 +39,8 @@ Press `ctrl+q` anywhere inside a git repo. You'll see an interactive list:
 | `ctrl+o` | New → create worktree + action menu. Existing worktree → launch Claude |
 | `Esc`    | Cancel (if you deleted the current worktree, returns to repo root)     |
 
+`ctrl+d` cannot remove the main worktree (repo root). Checkout another branch/worktree first, then delete.
+
 Right pane shows `git status` and recent commits for the focused item.
 
 ## Setup Hook
