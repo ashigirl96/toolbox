@@ -12,6 +12,7 @@
 _WT_GIT="$(command -v git)"
 _WT_FZF="$(command -v fzf)"
 _WT_GUM="$(command -v gum 2>/dev/null)"
+_WT_GH="$(command -v gh 2>/dev/null)"
 _WT_MKDIR="$(command -v mkdir)"
 _WT_SLEEP="$(command -v sleep)"
 _WT_REALPATH="$(command -v realpath)"
@@ -152,6 +153,30 @@ _wt_list_items() {
   # Collect worktree branches into associative array
   local -A wt_branches
 
+  # ── Phase A: Batch PR data (single network call) ──
+  local -A pr_numbers pr_states
+  if [[ -n "$_WT_GH" ]]; then
+    while IFS=$'\t' read -r _branch _number _state; do
+      [[ -n "$_branch" ]] || continue
+      pr_numbers[$_branch]="$_number"
+      pr_states[$_branch]="$_state"
+    done < <("$_WT_GH" pr list --state all --limit 200 \
+      --json headRefName,number,state \
+      --template '{{range .}}{{.headRefName}}	{{.number}}	{{.state}}{{"\n"}}{{end}}' 2>/dev/null)
+  fi
+
+  # ── Phase B: Claude/Codex process detection ──
+  local -A agent_counts
+  local _pids
+  _pids=$(command ps -eo pid,comm 2>/dev/null | awk '$2 == "claude" || $2 == "codex" {printf "%s,",$1}')
+  _pids="${_pids%,}"
+  if [[ -n "$_pids" ]]; then
+    while IFS= read -r _cwd; do
+      [[ -n "$_cwd" ]] || continue
+      agent_counts[$_cwd]=$(( ${agent_counts[$_cwd]:-0} + 1 ))
+    done < <(command lsof -d cwd -a -p "$_pids" 2>/dev/null | awk 'NR>1 {print $NF}')
+  fi
+
   local wt_path="" wt_branch="" wt_head=""
   while IFS= read -r line; do
     case "$line" in
@@ -169,13 +194,41 @@ _wt_list_items() {
       "detached")
         wt_branch="(detached)"
         ;;
+      "bare")
+        wt_branch=""
+        ;;
       "")
         if [[ -n "$wt_path" && -n "$wt_branch" ]]; then
           local marker=" "
           [[ "$wt_path" == "$current_dir" ]] && marker="*"
-          local display_path="${wt_path/#$HOME/~}"
-          printf "WT\t%s\t%s\t\033[32m%s %s\033[0m  \033[2m%s  %s\033[0m\n" \
-            "$wt_branch" "$wt_path" "$marker" "$wt_branch" "$display_path" "$wt_head"
+
+          # PR badge: [#XXX] with bg color — green=OPEN, magenta=MERGED, red=CLOSED
+          local pr_ind=""
+          if [[ -n "${pr_numbers[$wt_branch]+x}" ]]; then
+            local _num="${pr_numbers[$wt_branch]}"
+            local _st="${pr_states[$wt_branch]}"
+            case "$_st" in
+              OPEN)   pr_ind=$'  \033[30;42m [#'"${_num}"$'] \033[0m' ;;
+              MERGED) pr_ind=$'  \033[30;45m [#'"${_num}"$'] \033[0m' ;;
+              CLOSED) pr_ind=$'  \033[30;41m [#'"${_num}"$'] \033[0m' ;;
+            esac
+          fi
+
+          # Agent count
+          local agent_ind=""
+          local _ac=0
+          local _cwd
+          for _cwd in "${(@k)agent_counts}"; do
+            [[ "$_cwd" == "$wt_path" || "$_cwd" == "$wt_path/"* ]] || continue
+            # Don't count agents in .worktrees/ subdirs for the repo root worktree
+            [[ "$wt_path" == "$repo_root" && "$_cwd" == "$repo_root/.worktrees/"* ]] && continue
+            (( _ac += agent_counts[$_cwd] ))
+          done
+          (( _ac > 0 )) && agent_ind=$'  \033[33m'"🤖${_ac}"$'\033[0m'
+
+          printf "WT\t%s\t%s\t\033[32m%s %s\033[0m%s%s\n" \
+            "$wt_branch" "$wt_path" "$marker" "$wt_branch" \
+            "$pr_ind" "$agent_ind"
         fi
         wt_path="" wt_branch="" wt_head=""
         ;;
@@ -190,10 +243,26 @@ _wt_list_items() {
     line="${line#+ }"
     # Strip remote tracking info: "branch abc123 [origin/main]" -> just branch name
     line="${line%% \[*}"
-    [[ -z "$line" ]] && continue
+    # Trim trailing whitespace / CR
+    line="${line%%[[:space:]]#}"
+    line="${line%$'\r'}"
+    [[ -z "$line" || "$line" =~ ^[[:space:]]*$ ]] && continue
     # Skip if this branch is already a worktree
     [[ -n "${wt_branches[$line]+x}" ]] && continue
-    printf "BR\t%s\t\t\033[34m  %s\033[0m\n" "$line" "$line"
+
+    # PR badge: [#XXX] with bg color
+    local pr_ind=""
+    if [[ -n "${pr_numbers[$line]+x}" ]]; then
+      local _num="${pr_numbers[$line]}"
+      local _st="${pr_states[$line]}"
+      case "$_st" in
+        OPEN)   pr_ind=$'  \033[30;42m [#'"${_num}"$'] \033[0m' ;;
+        MERGED) pr_ind=$'  \033[30;45m [#'"${_num}"$'] \033[0m' ;;
+        CLOSED) pr_ind=$'  \033[30;41m [#'"${_num}"$'] \033[0m' ;;
+      esac
+    fi
+
+    printf "BR\t%s\t\t\033[34m  %s\033[0m%s\n" "$line" "$line" "$pr_ind"
   done < <("$_WT_GIT" -C "$repo_root" branch --no-color 2>/dev/null)
 
   # New worktree entry
@@ -214,7 +283,9 @@ _wt_interactive() {
   preview_cmd='
     IFS=$'"'"'\t'"'"' read -r type branch item_path display <<< {}
     if [[ "$type" == "WT" ]]; then
-      printf "\033[1;32mWorktree: %s\033[0m\nPath: %s\n\n" "$branch" "$item_path"
+      printf "\033[1;32mWorktree: %s\033[0m\n" "$branch"
+      printf "Path: %s\n" "$item_path"
+      printf "HEAD: %s\n\n" "$('"$_WT_GIT"' -C "$item_path" rev-parse --short HEAD 2>/dev/null)"
       printf "\033[1m--- Status ---\033[0m\n"
       '"$_WT_GIT"' -C "$item_path" status -sb 2>/dev/null
       printf "\n\033[1m--- Recent commits ---\033[0m\n"
@@ -232,7 +303,7 @@ _wt_interactive() {
 
   while true; do
     local fzf_output
-    fzf_output=$(_wt_list_items "$repo_root" | "$_WT_FZF" \
+    fzf_output=$(_wt_list_items "$repo_root" | awk -F'\t' '{t=$4; gsub(/\033\[[0-9;]*m/,"",t); if(t ~ /[^ \t\r]/) print}' | "$_WT_FZF" \
       --ansi \
       --expect=ctrl-d,ctrl-o \
       --delimiter=$'\t' \
@@ -245,7 +316,7 @@ _wt_interactive() {
       --header='enter:select  C-d:delete  C-o:claude  esc:cancel' \
       --header-first \
       --preview="$preview_cmd" \
-      --preview-window='right:50%:wrap:border-left' \
+      --preview-window='right:30%:wrap:border-left' \
       --highlight-line \
       --color='header:italic:dim' \
     )
