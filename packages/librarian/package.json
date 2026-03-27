@@ -23,6 +23,7 @@
 	"scripts": {
 		"dev": "bun run src/cli/index.ts",
 		"build": "bun build src/cli/index.ts --outdir dist --target bun",
+		"generate": "bunx bunli generate",
 		"test": "bun test",
 		"typecheck": "tsc --noEmit"
 	},

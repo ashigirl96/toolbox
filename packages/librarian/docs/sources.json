@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-03-25T00:27:54.643Z",
+  "updatedAt": "2026-03-27T11:59:01.883Z",
   "packages": [
     {
       "name": "zod",
@@ -27,6 +27,12 @@
       "version": "main",
       "path": "repos/github.com/garrytan/gstack",
       "fetchedAt": "2026-03-25T00:27:54.643Z"
+    },
+    {
+      "name": "github.com/dmmulroy/better-result",
+      "version": "main",
+      "path": "repos/github.com/dmmulroy/better-result",
+      "fetchedAt": "2026-03-27T11:59:01.883Z"
     }
   ]
 }

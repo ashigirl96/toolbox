@@ -14,19 +14,19 @@ import { createGeneratedHelpers, registerGeneratedStore } from "@bunli/core"
 import Clean from "../src/cli/commands/clean.js"
 import Fetch from "../src/cli/commands/fetch.js"
 import List from "../src/cli/commands/list.js"
-import Path from "../src/cli/commands/path.js"
-import Remove from "../src/cli/commands/remove.js"
+import Pull from "../src/cli/commands/pull.js"
+import Rm from "../src/cli/commands/remove.js"
 
 // Narrow list of command names to avoid typeof-cycles in types
-const names = ["clean", "fetch", "list", "path", "remove"] as const
+const names = ["clean", "fetch", "list", "pull", "rm"] as const
 type GeneratedNames = (typeof names)[number]
 
 const modules: Record<GeneratedNames, Command<any>> = {
 	clean: Clean,
 	fetch: Fetch,
 	list: List,
-	path: Path,
-	remove: Remove,
+	pull: Pull,
+	rm: Rm,
 } as const
 
 const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
@@ -191,11 +191,39 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 							type: "unknown",
 							raw: {
 								type: "BooleanLiteral",
-								start: 345,
-								end: 350,
+								start: 423,
+								end: 428,
 								loc: {
-									start: { line: 10, column: 44, index: 345 },
-									end: { line: 10, column: 49, index: 350 },
+									start: { line: 12, column: 44, index: 423 },
+									end: { line: 12, column: 49, index: 428 },
+								},
+								value: false,
+							},
+						},
+					],
+				},
+				validator: "(val) => true",
+			},
+			force: {
+				type: "z.coerce.boolean.default",
+				required: true,
+				hasDefault: true,
+				default: false,
+				description: "Re-fetch even if already cached",
+				short: "f",
+				schema: {
+					type: "zod",
+					method: "default",
+					args: [
+						{
+							type: "unknown",
+							raw: {
+								type: "BooleanLiteral",
+								start: 561,
+								end: 566,
+								loc: {
+									start: { line: 16, column: 43, index: 561 },
+									end: { line: 16, column: 48, index: 566 },
 								},
 								value: false,
 							},
@@ -241,47 +269,14 @@ const metadata: Record<GeneratedNames, GeneratedCommandMeta> = {
 		},
 		path: "./src/cli/commands/list",
 	},
-	path: {
-		name: "path",
-		description:
-			"Print the absolute path for a fetched source (fetches if missing with --install=true)",
-		options: {
-			install: {
-				type: "z.coerce.boolean.default",
-				required: true,
-				hasDefault: true,
-				default: true,
-				description:
-					"Fetch the source if not already present (default: true, use --install=false to disable)",
-				short: "i",
-				schema: {
-					type: "zod",
-					method: "default",
-					args: [
-						{
-							type: "unknown",
-							raw: {
-								type: "BooleanLiteral",
-								start: 663,
-								end: 667,
-								loc: {
-									start: { line: 16, column: 45, index: 663 },
-									end: { line: 16, column: 49, index: 667 },
-								},
-								value: true,
-							},
-						},
-					],
-				},
-				validator: "(val) => true",
-			},
-		},
-		path: "./src/cli/commands/path",
+	pull: {
+		name: "pull",
+		description: "Re-fetch sources listed in sources.json whose directories are missing",
+		path: "./src/cli/commands/pull",
 	},
-	remove: {
-		name: "remove",
+	rm: {
+		name: "rm",
 		description: "Remove fetched source code for packages or repos",
-		alias: "rm",
 		path: "./src/cli/commands/remove",
 	},
 } as const

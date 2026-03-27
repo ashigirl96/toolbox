@@ -2,12 +2,11 @@ import { defineCommand } from "@bunli/core"
 import { removeItems } from "@/services/remove.service"
 
 export default defineCommand({
-	name: "remove",
-	alias: "rm",
+	name: "rm",
 	description: "Remove fetched source code for packages or repos",
 	handler: async ({ positional, colors }) => {
 		if (positional.length === 0) {
-			console.log("Usage: librarian remove <packages...>")
+			console.log("Usage: librarian rm <packages...>")
 			return
 		}
 

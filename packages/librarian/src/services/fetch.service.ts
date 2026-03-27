@@ -140,31 +140,6 @@ export function fetchRepo(
 	})
 }
 
-/**
- * Fetch a single spec and persist the result to sources.json.
- * Use this for one-off fetches (e.g. `path` auto-install).
- * For batch fetches, use `fetchAll` which writes sources.json once at the end.
- */
-export async function fetchAndPersist(
-	spec: string,
-	ctx: FetchContext,
-): Promise<Result<FetchedSource, LibrarianError>> {
-	await ensureGlobalGitignore()
-
-	const inputType = detectInputType(spec)
-	const result = inputType === "repo" ? await fetchRepo(spec, ctx) : await fetchPackage(spec, ctx)
-
-	if (result.isOk()) {
-		const sourcesResult = await readSources(ctx.cwd)
-		if (sourcesResult.isOk()) {
-			const merged = mergeFetchResults(sourcesResult.unwrap(), [result.unwrap()])
-			await writeSources(merged, ctx.cwd)
-		}
-	}
-
-	return result
-}
-
 export async function fetchAll(
 	specs: string[],
 	ctx: FetchContext,
@@ -243,7 +218,7 @@ export async function pullMissing(ctx: PullContext): Promise<PullResult> {
 	return { succeeded, failed, skipped }
 }
 
-async function handleFileModifications(ctx: FetchContext): Promise<void> {
+export async function handleFileModifications(ctx: FetchContext): Promise<void> {
 	if (ctx.allowModifications !== undefined) {
 		await setFileModificationPermission(ctx.allowModifications, ctx.cwd)
 	}

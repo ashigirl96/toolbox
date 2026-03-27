@@ -11,9 +11,9 @@ Investigate a GitHub repository by fetching its source code locally and explorin
 
 ## CRITICAL RULES
 
-1. **NEVER search the filesystem** (`~/...`, `find`, `locate`, `ls /Users/...`, Explore agent) to find a repository. The ONLY way to resolve a repository path is `librarian path <name>`.
-2. **NEVER fall back to filesystem search if `librarian` fails.** Use `librarian list` to find the correct name, then retry `librarian path`. If it still fails, tell the user — do not work around it.
-3. **Skip repos you're already in.** If the user says "this tool" or refers to the current working directory, just use the cwd directly — no need to run `librarian path` on it.
+1. **NEVER search the filesystem** (`~/...`, `find`, `locate`, `ls /Users/...`, Explore agent) to find a repository. The ONLY way to resolve a repository path is `librarian <name>`.
+2. **NEVER fall back to filesystem search if `librarian` fails.** Use `librarian list` to find the correct name, then retry `librarian <name>`. If it still fails, tell the user — do not work around it.
+3. **Skip repos you're already in.** If the user says "this tool" or refers to the current working directory, just use the cwd directly — no need to run `librarian` on it.
 
 ## Step 1: Identify which repositories need resolving
 
@@ -24,21 +24,21 @@ Read the user's prompt and identify repository references:
 
 ## Step 2: Resolve external repositories ONE AT A TIME
 
-Run `librarian path` for each repository that needs resolving. **Run them sequentially, not in parallel** — if one fails in a parallel batch, the others get cancelled.
+Run `librarian` for each repository that needs resolving. **Run them sequentially, not in parallel** — if one fails in a parallel batch, the others get cancelled.
 
 ```bash
-librarian path <repo-name>
+librarian <repo-name>
 ```
 
-This resolves the repository to a local path (cloning it first if needed) and prints the absolute path. It works with full URLs, owner/repo, or just a bare name.
+This resolves the repository to a local path (cloning it first if needed) and prints the absolute path to stdout. It works with full URLs, owner/repo, or just a bare name. Human-readable status goes to stderr.
 
-### If `librarian path` fails
+### If `librarian` fails
 
 Do NOT fall back to filesystem search. Instead:
 
 1. Try `librarian list` to find available repositories
 2. Search the output for a match
-3. Retry with the full identifier: `librarian path <full-match>`
+3. Retry with the full identifier: `librarian <full-match>`
 4. If it still fails, tell the user and ask for clarification
 
 ## Step 3: Explore the codebase

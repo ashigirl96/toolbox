@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-const COMMANDS_WITH_SOURCE_COMPLETIONS = new Set(["rm", "remove"])
+const COMMANDS_WITH_SOURCE_COMPLETIONS = new Set(["rm"])
 
 /**
  * If the current invocation is a `complete --` protocol call for a command

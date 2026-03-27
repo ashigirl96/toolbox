@@ -6,19 +6,16 @@ import { join } from "node:path"
 import { tryCompleteSourceNames } from "./complete-sources"
 import fetchCommand from "./commands/fetch"
 import listCommand from "./commands/list"
-import removeCommand from "./commands/remove"
+import rmCommand from "./commands/remove"
 import cleanCommand from "./commands/clean"
-import pathCommand from "./commands/path"
 import pullCommand from "./commands/pull"
 
 // Make `librarian zod` work as `librarian fetch zod`
 const subcommands = new Set([
 	"fetch",
 	"list",
-	"remove",
 	"rm",
 	"clean",
-	"path",
 	"pull",
 	"completions",
 	"complete",
@@ -61,9 +58,8 @@ tryCompleteSourceNames(userCwd)
 
 cli.command(fetchCommand)
 cli.command(listCommand)
-cli.command(removeCommand)
+cli.command(rmCommand)
 cli.command(cleanCommand)
-cli.command(pathCommand)
 cli.command(pullCommand)
 
 await cli.run()

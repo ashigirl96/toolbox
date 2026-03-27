@@ -2,7 +2,7 @@ const FRAMES = ["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"]
 const INTERVAL_MS = 80
 
 function ansi(code: number, text: string): string {
-	if (!process.stdout.isTTY || process.env.NO_COLOR) return text
+	if (!process.stderr.isTTY || process.env.NO_COLOR) return text
 	return `\u001B[${code}m${text}\u001B[0m`
 }
 
@@ -26,17 +26,17 @@ export function createSpinner(): Spinner {
 	let frameIndex = 0
 	let timer: ReturnType<typeof setInterval> | null = null
 	let currentText = ""
-	const isTTY = process.stdout.isTTY
+	const isTTY = process.stderr.isTTY
 
 	const clearLine = () => {
-		if (isTTY) process.stdout.write("\r\u001B[2K")
+		if (isTTY) process.stderr.write("\r\u001B[2K")
 	}
 
 	const renderFrame = () => {
 		const frame = FRAMES[frameIndex % FRAMES.length]!
 		frameIndex++
 		clearLine()
-		process.stdout.write(`${c.cyan(frame)} ${currentText}`)
+		process.stderr.write(`${c.cyan(frame)} ${currentText}`)
 	}
 
 	const stopTimer = () => {
@@ -65,14 +65,14 @@ export function createSpinner(): Spinner {
 			stopTimer()
 			clearLine()
 			if (text !== undefined) currentText = text
-			process.stdout.write(`${c.green("✓")} ${currentText}\n`)
+			process.stderr.write(`${c.green("✓")} ${currentText}\n`)
 		},
 
 		fail(text) {
 			stopTimer()
 			clearLine()
 			if (text !== undefined) currentText = text
-			process.stdout.write(`${c.red("✗")} ${currentText}\n`)
+			process.stderr.write(`${c.red("✗")} ${currentText}\n`)
 		},
 
 		update(text) {
