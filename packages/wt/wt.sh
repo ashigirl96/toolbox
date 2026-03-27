@@ -13,9 +13,13 @@ _WT_GIT="$(command -v git)"
 _WT_FZF="$(command -v fzf)"
 _WT_GUM="$(command -v gum 2>/dev/null)"
 _WT_GH="$(command -v gh 2>/dev/null)"
+_WT_CURL="$(command -v curl 2>/dev/null)"
+_WT_ZSH="$(command -v zsh)"
 _WT_MKDIR="$(command -v mkdir)"
+_WT_MKTEMP="$(command -v mktemp)"
 _WT_SLEEP="$(command -v sleep)"
 _WT_REALPATH="$(command -v realpath)"
+_WT_SCRIPT_PATH="${${(%):-%N}:A}"
 
 # ── Helpers ──────────────────────────────────────────────────────────
 
@@ -46,6 +50,196 @@ _wt_detect_worktree_branch() {
       | command grep -A2 "^worktree ${wt_dir}$" \
       | command grep '^branch ' \
       | command sed 's|^branch refs/heads/||'
+  fi
+}
+
+_wt_filter_visible_items() {
+  awk -F'\t' '{t=$5; gsub(/\033\[[0-9;]*m/,"",t); if(t ~ /[^ \t\r]/) print}'
+}
+
+_wt_item_status_file() {
+  local status_dir="$1"
+  local type="$2"
+  local branch="$3"
+  local item_path="$4"
+  local hash
+  hash=$(printf '%s\t%s\t%s' "$type" "$branch" "$item_path" | "$_WT_GIT" hash-object --stdin)
+  printf '%s/%s\n' "$status_dir" "$hash"
+}
+
+_wt_pending_delete_contains() {
+  local pending_file="$1"
+  local type="$2"
+  local branch="$3"
+  local item_path="$4"
+
+  [[ -f "$pending_file" ]] || return 1
+  command grep -Fqx -- "$(printf '%s\t%s\t%s' "$type" "$branch" "$item_path")" "$pending_file"
+}
+
+_wt_pending_delete_add() {
+  local pending_file="$1"
+  local type="$2"
+  local branch="$3"
+  local item_path="$4"
+
+  _wt_pending_delete_contains "$pending_file" "$type" "$branch" "$item_path" && return 1
+  printf '%s\t%s\t%s\n' "$type" "$branch" "$item_path" >> "$pending_file"
+}
+
+_wt_pending_delete_remove() {
+  local pending_file="$1"
+  local type="$2"
+  local branch="$3"
+  local item_path="$4"
+
+  [[ -f "$pending_file" ]] || return 0
+
+  local tmp_file="${pending_file}.$$"
+  : > "$tmp_file"
+  while IFS=$'\t' read -r pending_type pending_branch pending_path; do
+    [[ "$pending_type" == "$type" && "$pending_branch" == "$branch" && "$pending_path" == "$item_path" ]] && continue
+    printf '%s\t%s\t%s\n' "$pending_type" "$pending_branch" "$pending_path" >> "$tmp_file"
+  done < "$pending_file"
+  command mv "$tmp_file" "$pending_file"
+}
+
+_wt_build_list_command() {
+  local repo_root="$1"
+  local pending_file="$2"
+
+  print -r -- ". ${(q)_WT_SCRIPT_PATH}; _wt_list_items ${(q)repo_root} ${(q)pending_file} | _wt_filter_visible_items"
+}
+
+_wt_refresh_fzf_list() {
+  local repo_root="$1"
+  local pending_file="$2"
+  local fzf_port="$3"
+
+  [[ -n "$fzf_port" && -n "$_WT_CURL" ]] || return 0
+
+  local list_cmd
+  list_cmd="$(_wt_build_list_command "$repo_root" "$pending_file")"
+  "$_WT_CURL" -fsS -X POST "http://127.0.0.1:${fzf_port}" --data "reload($list_cmd)+refresh-preview" >/dev/null 2>&1 || true
+}
+
+_wt_start_delete() {
+  local repo_root="$1"
+  local type="$2"
+  local branch="$3"
+  local item_path="$4"
+  local pending_file="$5"
+  local status_dir="$6"
+  local fzf_port="$7"
+
+  [[ "$type" == "WT" || "$type" == "BR" ]] || return 0
+  _wt_pending_delete_add "$pending_file" "$type" "$branch" "$item_path" || return 0
+
+  (
+    local status_file
+    local rc=0
+
+    status_file="$(_wt_item_status_file "$status_dir" "$type" "$branch" "$item_path")"
+    command rm -f "$status_file"
+
+    _wt_delete_entry "$repo_root" "$type" "$branch" "$item_path" "$status_file"
+    rc=$?
+
+    _wt_pending_delete_remove "$pending_file" "$type" "$branch" "$item_path"
+    if [[ $rc -eq 0 ]]; then
+      command rm -f "$status_file"
+    fi
+
+    _wt_refresh_fzf_list "$repo_root" "$pending_file" "$fzf_port"
+  ) >/dev/null 2>&1 &!
+}
+
+_wt_delete_entry() {
+  local repo_root="$1"
+  local type="$2"
+  local branch="$3"
+  local item_path="$4"
+  local status_file="$5"
+
+  : > "$status_file"
+
+  if [[ "$type" == "WT" ]]; then
+    if [[ "$item_path" == "$repo_root" ]]; then
+      printf 'Cannot delete main worktree: %s\n' "$item_path" > "$status_file"
+      printf "Checkout another branch/worktree, then delete '%s'.\n" "$branch" >> "$status_file"
+      return 1
+    fi
+
+    printf 'Deleting worktree %s...\n' "$branch" > "$status_file"
+    if ! "$_WT_GIT" -C "$repo_root" worktree remove --force "$item_path" >> "$status_file" 2>&1; then
+      return 1
+    fi
+
+    printf 'Deleting branch %s...\n' "$branch" > "$status_file"
+    if ! "$_WT_GIT" -C "$repo_root" branch -D "$branch" >> "$status_file" 2>&1; then
+      printf "Removed worktree, but failed to delete branch '%s'.\n" "$branch" >> "$status_file"
+      return 1
+    fi
+
+    return 0
+  fi
+
+  if [[ "$type" == "BR" ]]; then
+    printf 'Deleting branch %s...\n' "$branch" > "$status_file"
+    if ! "$_WT_GIT" -C "$repo_root" branch -D "$branch" >> "$status_file" 2>&1; then
+      return 1
+    fi
+
+    return 0
+  fi
+
+  printf 'Unsupported entry type: %s\n' "$type" > "$status_file"
+  return 1
+}
+
+_wt_preview_item() {
+  local repo_root="$1"
+  local pending_file="$2"
+  local status_dir="$3"
+  local type="$4"
+  local branch="$5"
+  local item_path="$6"
+  local status_file
+
+  status_file="$(_wt_item_status_file "$status_dir" "$type" "$branch" "$item_path")"
+
+  if [[ -s "$status_file" ]]; then
+    printf "\033[1;31m--- Delete status ---\033[0m\n"
+    command cat "$status_file"
+    return 0
+  fi
+
+  if _wt_pending_delete_contains "$pending_file" "$type" "$branch" "$item_path"; then
+    if [[ "$type" == "WT" ]]; then
+      printf "\033[1;33mDeleting worktree: %s\033[0m\n" "$branch"
+      printf "Path: %s\n" "$item_path"
+    elif [[ "$type" == "BR" ]]; then
+      printf "\033[1;33mDeleting branch: %s\033[0m\n" "$branch"
+    fi
+    return 0
+  fi
+
+  if [[ "$type" == "WT" ]]; then
+    printf "\033[1;32mWorktree: %s\033[0m\n" "$branch"
+    printf "Path: %s\n" "$item_path"
+    printf "HEAD: %s\n\n" "$("$_WT_GIT" -C "$item_path" rev-parse --short HEAD 2>/dev/null)"
+    printf "\033[1m--- Status ---\033[0m\n"
+    "$_WT_GIT" -C "$item_path" status -sb 2>/dev/null
+    printf "\n\033[1m--- Recent commits ---\033[0m\n"
+    "$_WT_GIT" -C "$item_path" log --oneline -8 2>/dev/null
+  elif [[ "$type" == "BR" ]]; then
+    printf "\033[1;34mBranch: %s\033[0m\n\n" "$branch"
+    printf "\033[1m--- Recent commits ---\033[0m\n"
+    "$_WT_GIT" -C "$repo_root" log --oneline -10 "$branch" 2>/dev/null
+  else
+    printf "\033[1;33mCreate a new worktree\033[0m\n\n"
+    printf "Press Enter to create a new worktree from current HEAD.\n"
+    printf "You will be prompted for a name.\n"
   fi
 }
 
@@ -148,6 +342,7 @@ _wt_post_create_action() {
 
 _wt_list_items() {
   local repo_root="$1"
+  local pending_file="${2:-}"
   local current_dir="$PWD"
 
   # Collect worktree branches into associative array
@@ -226,9 +421,14 @@ _wt_list_items() {
           done
           (( _ac > 0 )) && agent_ind=$'  \033[33m'"🤖${_ac}"$'\033[0m'
 
-          printf "WT\t%s\t%s\t\033[32m%s %s\033[0m%s%s\n" \
-            "$wt_branch" "$wt_path" "$marker" "$wt_branch" \
-            "$pr_ind" "$agent_ind"
+          local display=$'\033[32m'"$marker $wt_branch"$'\033[0m'"$pr_ind""$agent_ind"
+          local marked_display="$display"
+          if _wt_pending_delete_contains "$pending_file" "WT" "$wt_branch" "$wt_path"; then
+            marked_display=$'\033[33mDeleting '$wt_branch$'...\033[0m'
+          fi
+
+          printf "WT\t%s\t%s\t%s\t%s\n" \
+            "$wt_branch" "$wt_path" "$display" "$marked_display"
         fi
         wt_path="" wt_branch="" wt_head=""
         ;;
@@ -262,11 +462,17 @@ _wt_list_items() {
       esac
     fi
 
-    printf "BR\t%s\t\t\033[34m  %s\033[0m%s\n" "$line" "$line" "$pr_ind"
+    local display=$'\033[34m  '$line$'\033[0m'"$pr_ind"
+    local marked_display="$display"
+    if _wt_pending_delete_contains "$pending_file" "BR" "$line" ""; then
+      marked_display=$'\033[33mDeleting '$line$'...\033[0m'
+    fi
+
+    printf "BR\t%s\t\t%s\t%s\n" "$line" "$display" "$marked_display"
   done < <("$_WT_GIT" -C "$repo_root" branch --no-color 2>/dev/null)
 
   # New worktree entry
-  printf "NEW\tnew-worktree\t\t\033[33m+ New worktree\033[0m\n"
+  printf "NEW\tnew-worktree\t\t\033[33m+ New worktree\033[0m\t\033[33m+ New worktree\033[0m\n"
 }
 
 # ── Interactive UI ───────────────────────────────────────────────────
@@ -277,37 +483,32 @@ _wt_interactive() {
 
   local initial_dir="$PWD"
   local result_action=""
+  local delete_runtime_dir
+  delete_runtime_dir="$($_WT_MKTEMP -d -t wt-delete-runtime.XXXXXX)" || return 1
+  local pending_delete_file="$delete_runtime_dir/pending"
+  local status_dir="$delete_runtime_dir/status"
+  : > "$pending_delete_file"
+  "$_WT_MKDIR" -p "$status_dir"
 
-  # Preview script (inline for fzf --preview) — uses absolute git path
+  # Preview script (inline for fzf --preview) — uses helper in sourced wt.sh
   local preview_cmd
-  preview_cmd='
-    IFS=$'"'"'\t'"'"' read -r type branch item_path display <<< {}
-    if [[ "$type" == "WT" ]]; then
-      printf "\033[1;32mWorktree: %s\033[0m\n" "$branch"
-      printf "Path: %s\n" "$item_path"
-      printf "HEAD: %s\n\n" "$('"$_WT_GIT"' -C "$item_path" rev-parse --short HEAD 2>/dev/null)"
-      printf "\033[1m--- Status ---\033[0m\n"
-      '"$_WT_GIT"' -C "$item_path" status -sb 2>/dev/null
-      printf "\n\033[1m--- Recent commits ---\033[0m\n"
-      '"$_WT_GIT"' -C "$item_path" log --oneline -8 2>/dev/null
-    elif [[ "$type" == "BR" ]]; then
-      printf "\033[1;34mBranch: %s\033[0m\n\n" "$branch"
-      printf "\033[1m--- Recent commits ---\033[0m\n"
-      '"$_WT_GIT"' -C "'"$repo_root"'" log --oneline -10 "$branch" 2>/dev/null
-    else
-      printf "\033[1;33mCreate a new worktree\033[0m\n\n"
-      printf "Press Enter to create a new worktree from current HEAD.\n"
-      printf "You will be prompted for a name.\n"
-    fi
-  '
+  preview_cmd='IFS=$'"'"'\t'"'"' read -r type branch item_path display marked_display <<< {}; source '"${(q)_WT_SCRIPT_PATH}"'; _wt_preview_item '"${(q)repo_root}"' '"${(q)pending_delete_file}"' '"${(q)status_dir}"' "$type" "$branch" "$item_path"'
 
   while true; do
+    local list_cmd
+    list_cmd="$(_wt_build_list_command "$repo_root" "$pending_delete_file")"
+
+    local start_delete_cmd
+    start_delete_cmd=". ${(q)_WT_SCRIPT_PATH}; _wt_start_delete ${(q)repo_root} {1} {2} {3} ${(q)pending_delete_file} ${(q)status_dir} \$FZF_PORT"
+
     local fzf_output
-    fzf_output=$(_wt_list_items "$repo_root" | awk -F'\t' '{t=$4; gsub(/\033\[[0-9;]*m/,"",t); if(t ~ /[^ \t\r]/) print}' | "$_WT_FZF" \
+    fzf_output=$(eval "$list_cmd" | "$_WT_FZF" \
+      --listen \
       --ansi \
-      --expect=ctrl-d,ctrl-o \
+      --bind="ctrl-d:execute-silent($start_delete_cmd)+reload-sync($list_cmd)+refresh-preview" \
+      --expect=ctrl-o \
       --delimiter=$'\t' \
-      --with-nth=4 \
+      --with-nth=5 \
       --nth=2 \
       --no-sort \
       --layout=reverse \
@@ -322,7 +523,6 @@ _wt_interactive() {
     )
     local exit_code=$?
 
-    # Esc or ctrl-c
     if [[ $exit_code -ne 0 ]]; then
       if [[ ! -d "$initial_dir" ]]; then
         result_action="cd:$repo_root"
@@ -331,42 +531,18 @@ _wt_interactive() {
     fi
 
     local key selection type branch item_path
-    # Parse fzf output using zsh array splitting (no external commands)
     local -a lines=("${(@f)fzf_output}")
     key="${lines[1]}"
     selection="${lines[2]}"
 
-    [[ -z "$selection" ]] && break
+    [[ -z "$selection" ]] && continue
 
-    # Split tab-delimited fields using zsh parameter expansion
     local -a fields=("${(@s/	/)selection}")
     type="${fields[1]}"
     branch="${fields[2]}"
     item_path="${fields[3]}"
 
     case "$key" in
-      ctrl-d)
-        if [[ "$type" == "WT" ]]; then
-          if [[ "$item_path" == "$repo_root" ]]; then
-            echo "Cannot delete main worktree: $item_path" >&2
-            echo "Checkout another branch/worktree, then delete '$branch'." >&2
-            "$_WT_SLEEP" 1
-            continue
-          fi
-          if _wt_spin --title "Removing $branch..." -- \
-            "$_WT_GIT" -C "$repo_root" worktree remove --force "$item_path"; then
-            if ! _wt_spin --title "Deleting branch $branch..." -- \
-              "$_WT_GIT" -C "$repo_root" branch -D "$branch"; then
-              echo "Removed worktree, but failed to delete branch '$branch'." >&2
-              "$_WT_SLEEP" 1
-            fi
-          fi
-        elif [[ "$type" == "BR" ]]; then
-          _wt_spin --title "Deleting branch $branch..." -- \
-            "$_WT_GIT" -C "$repo_root" branch -D "$branch"
-        fi
-        continue
-        ;;
       ctrl-o)
         # Launch Claude in worktree
         if [[ "$type" == "WT" ]]; then
@@ -441,6 +617,8 @@ _wt_interactive() {
         ;;
     esac
   done
+
+  command rm -rf "$delete_runtime_dir"
 
   # Write result to fd 3 (set up by the widget caller) to avoid xtrace/stdout pollution
   print -u3 -- "$result_action"
@@ -670,8 +848,10 @@ wt-interactive() {
     zle reset-prompt
   fi
 }
-zle -N wt-interactive
-bindkey '^q' wt-interactive
+if [[ -o interactive ]]; then
+  zle -N wt-interactive
+  bindkey '^q' wt-interactive
+fi
 
 # ── Completion ────────────────────────────────────────────────────────
 
