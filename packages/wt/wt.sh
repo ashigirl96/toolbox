@@ -57,6 +57,55 @@ _wt_filter_visible_items() {
   awk -F'\t' '{t=$5; gsub(/\033\[[0-9;]*m/,"",t); if(t ~ /[^ \t\r]/) print}'
 }
 
+_wt_runtime_worker_count_file() {
+  local runtime_dir="$1"
+  printf '%s/workers\n' "$runtime_dir"
+}
+
+_wt_runtime_acquire() {
+  local runtime_dir="$1"
+  local count_file
+  local count=0
+
+  count_file="$(_wt_runtime_worker_count_file "$runtime_dir")"
+  if [[ -f "$count_file" ]]; then
+    count=$(<"$count_file")
+  fi
+  count=$(( count + 1 ))
+  printf '%s\n' "$count" > "$count_file"
+}
+
+_wt_runtime_release() {
+  local runtime_dir="$1"
+  local count_file
+  local count=0
+
+  count_file="$(_wt_runtime_worker_count_file "$runtime_dir")"
+  if [[ -f "$count_file" ]]; then
+    count=$(<"$count_file")
+  fi
+
+  if (( count <= 1 )); then
+    command rm -rf "$runtime_dir"
+  else
+    count=$(( count - 1 ))
+    printf '%s\n' "$count" > "$count_file"
+  fi
+}
+
+_wt_runtime_cleanup_if_idle() {
+  local runtime_dir="$1"
+  local count_file
+  local count=0
+
+  count_file="$(_wt_runtime_worker_count_file "$runtime_dir")"
+  if [[ -f "$count_file" ]]; then
+    count=$(<"$count_file")
+  fi
+
+  (( count == 0 )) && command rm -rf "$runtime_dir"
+}
+
 _wt_item_status_file() {
   local status_dir="$1"
   local type="$2"
@@ -131,9 +180,11 @@ _wt_start_delete() {
   local pending_file="$5"
   local status_dir="$6"
   local fzf_port="$7"
+  local runtime_dir="${pending_file:h}"
 
   [[ "$type" == "WT" || "$type" == "BR" ]] || return 0
   _wt_pending_delete_add "$pending_file" "$type" "$branch" "$item_path" || return 0
+  _wt_runtime_acquire "$runtime_dir"
 
   (
     local status_file
@@ -151,6 +202,7 @@ _wt_start_delete() {
     fi
 
     _wt_refresh_fzf_list "$repo_root" "$pending_file" "$fzf_port"
+    _wt_runtime_release "$runtime_dir"
   ) >/dev/null 2>&1 &!
 }
 
@@ -487,7 +539,9 @@ _wt_interactive() {
   delete_runtime_dir="$($_WT_MKTEMP -d -t wt-delete-runtime.XXXXXX)" || return 1
   local pending_delete_file="$delete_runtime_dir/pending"
   local status_dir="$delete_runtime_dir/status"
+  local worker_count_file="$delete_runtime_dir/workers"
   : > "$pending_delete_file"
+  : > "$worker_count_file"
   "$_WT_MKDIR" -p "$status_dir"
 
   # Preview script (inline for fzf --preview) — uses helper in sourced wt.sh
@@ -618,7 +672,7 @@ _wt_interactive() {
     esac
   done
 
-  command rm -rf "$delete_runtime_dir"
+  _wt_runtime_cleanup_if_idle "$delete_runtime_dir"
 
   # Write result to fd 3 (set up by the widget caller) to avoid xtrace/stdout pollution
   print -u3 -- "$result_action"
