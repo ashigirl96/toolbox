@@ -24,6 +24,20 @@ type commitCompletedMsg struct {
 	err     error
 }
 
+// createLogMsg is sent for each line of output during worktree creation.
+// It carries the channel so the next read can be chained.
+type createLogMsg struct {
+	line string
+	ch   <-chan createEvent
+}
+
+// createEvent is sent through the channel from the creation goroutine.
+type createEvent struct {
+	line   string             // log line (empty when done)
+	done   bool               // true when creation is complete
+	result worktreeCreatedMsg // final result (only valid when done)
+}
+
 // worktreeCreatedMsg is sent after a new worktree is created.
 type worktreeCreatedMsg struct {
 	name string

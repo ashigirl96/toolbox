@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
@@ -53,8 +54,9 @@ type model struct {
 	lastPreviewKey string
 
 	// creation context
-	newWtName string
-	newWtDir  string
+	newWtName  string
+	newWtDir   string
+	createLogs []string // log lines during creation
 
 	// whether ctrl+o triggered the create flow (launch claude after)
 	createForClaude bool
@@ -108,6 +110,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.preview = msg.content
 		}
 		return m, nil
+
+	case createLogMsg:
+		m.createLogs = append(m.createLogs, msg.line)
+		return m, waitForCreateEvent(msg.ch)
 
 	case worktreeCreatedMsg:
 		if msg.err != nil {
@@ -271,6 +277,7 @@ func (m model) handleInputKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.state = stateCreating
+		m.createLogs = nil
 		return m, createWorktreeCmd(m.repoRoot, name)
 
 	case "esc":
@@ -302,9 +309,9 @@ func (m model) handleActionKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.state = stateList
 		return m, loadItemsCmd(m.repoRoot)
 
-	case "up", "k":
+	case "up", "k", "ctrl+p":
 		m.actionMenu.moveUp()
-	case "down", "j":
+	case "down", "j", "ctrl+n":
 		m.actionMenu.moveDown()
 	}
 	return m, nil
@@ -332,7 +339,7 @@ func (m model) View() tea.View {
 	case stateAction:
 		content = lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, m.actionMenu.View())
 	case stateCreating:
-		content = lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, "Creating worktree...")
+		content = m.renderCreatingView()
 	default:
 		content = m.renderListView()
 	}
@@ -340,6 +347,28 @@ func (m model) View() tea.View {
 	v := tea.NewView(content)
 	v.AltScreen = true
 	return v
+}
+
+func (m model) renderCreatingView() string {
+	title := committingStyle.Render("⟳ Creating worktree...")
+	logStyle := lipgloss.NewStyle().Foreground(colSubtext0)
+
+	var b strings.Builder
+	b.WriteString("\n")
+	b.WriteString(title)
+	b.WriteString("\n\n")
+	// Show last N lines that fit the screen
+	maxLines := m.height - 6
+	start := 0
+	if len(m.createLogs) > maxLines {
+		start = len(m.createLogs) - maxLines
+	}
+	for _, line := range m.createLogs[start:] {
+		b.WriteString(logStyle.Render(line))
+		b.WriteString("\n")
+	}
+
+	return lipgloss.NewStyle().Padding(1, 2).Render(b.String())
 }
 
 func (m model) renderListView() string {

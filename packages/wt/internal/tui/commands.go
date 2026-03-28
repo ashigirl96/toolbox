@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"os/exec"
@@ -153,33 +154,84 @@ func loadPreviewCmd(repoRoot string, it item) tea.Cmd {
 }
 
 // createWorktreeCmd creates a new worktree using git CLI and runs the setup hook.
+// It streams log lines to the TUI via a channel-based pattern.
 func createWorktreeCmd(repoRoot, name string) tea.Cmd {
-	return func() tea.Msg {
+	ch := make(chan createEvent, 16)
+
+	// Start the work in a goroutine
+	go func() {
+		defer close(ch)
+
 		sname := safeName(name)
 		dir := filepath.Join(repoRoot, ".worktrees", sname)
 
-		// Create worktree with a new branch
+		send := func(line string) {
+			ch <- createEvent{line: line}
+		}
+
+		send("$ git worktree add " + dir + " -b " + sname)
+
 		cmd := exec.Command("git", "-C", repoRoot, "worktree", "add", dir, "-b", sname)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return worktreeCreatedMsg{
-				name: sname,
-				err:  fmt.Errorf("git worktree add failed: %s: %w", strings.TrimSpace(string(out)), err),
+			ch <- createEvent{
+				done:   true,
+				result: worktreeCreatedMsg{name: sname, err: fmt.Errorf("git worktree add failed: %s: %w", strings.TrimSpace(string(out)), err)},
 			}
+			return
 		}
+		send("Worktree created")
 
 		// Run .wt/setup hook if it exists
 		setupPath := filepath.Join(repoRoot, ".wt", "setup")
 		if info, err := os.Stat(setupPath); err == nil && !info.IsDir() {
+			send("$ .wt/setup")
 			hookCmd := exec.Command("bash", setupPath)
 			hookCmd.Dir = dir
 			hookCmd.Env = append(os.Environ(), "WT_NAME="+sname, "WT_DIR="+dir)
-			_ = hookCmd.Run() // best-effort
+
+			pipe, pipeErr := hookCmd.StdoutPipe()
+			if pipeErr == nil {
+				hookCmd.Stderr = hookCmd.Stdout
+				if startErr := hookCmd.Start(); startErr != nil {
+					send("setup failed to start: " + startErr.Error())
+				} else {
+					scanner := bufio.NewScanner(pipe)
+					for scanner.Scan() {
+						send(scanner.Text())
+					}
+					if waitErr := hookCmd.Wait(); waitErr != nil {
+						send("setup exited with error: " + waitErr.Error())
+					} else {
+						send("setup done")
+					}
+				}
+			} else {
+				_ = hookCmd.Run()
+			}
 		}
 
-		return worktreeCreatedMsg{
-			name: sname,
-			dir:  dir,
+		ch <- createEvent{
+			done:   true,
+			result: worktreeCreatedMsg{name: sname, dir: dir},
 		}
+	}()
+
+	// Return the first read command
+	return waitForCreateEvent(ch)
+}
+
+// waitForCreateEvent returns a tea.Cmd that reads the next event from the channel.
+func waitForCreateEvent(ch <-chan createEvent) tea.Cmd {
+	return func() tea.Msg {
+		ev, ok := <-ch
+		if !ok {
+			// Channel closed unexpectedly
+			return worktreeCreatedMsg{err: fmt.Errorf("creation interrupted")}
+		}
+		if ev.done {
+			return ev.result
+		}
+		return createLogMsg{line: ev.line, ch: ch}
 	}
 }
 
