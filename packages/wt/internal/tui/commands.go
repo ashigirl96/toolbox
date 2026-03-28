@@ -1,0 +1,225 @@
+package tui
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/ashigirl96/toolbox/packages/wt/internal/agent"
+	"github.com/ashigirl96/toolbox/packages/wt/internal/gh"
+	gitpkg "github.com/ashigirl96/toolbox/packages/wt/internal/git"
+)
+
+// loadItemsCmd fetches worktrees, branches, PRs, and agent counts concurrently.
+func loadItemsCmd(repoRoot string) tea.Cmd {
+	return func() tea.Msg {
+		repo, err := gitpkg.Open(repoRoot)
+		if err != nil {
+			return itemsLoadedMsg{items: []item{
+				{typ: itemTypeNew, branch: "new-worktree"},
+			}}
+		}
+
+		cwd, _ := os.Getwd()
+
+		var (
+			wg        sync.WaitGroup
+			worktrees []gitpkg.WorktreeInfo
+			branches  []string
+			prs       map[string]gh.PRInfo
+			agents    map[string]int
+		)
+
+		// Fetch all data concurrently
+		wg.Add(4)
+		go func() { defer wg.Done(); worktrees, _ = repo.ListWorktrees() }()
+		go func() { defer wg.Done(); branches, _ = repo.ListBranches(nil) }()
+		go func() { defer wg.Done(); prs = gh.FetchPRs() }()
+		go func() { defer wg.Done(); agents = agent.DetectAgents() }()
+		wg.Wait()
+
+		// Build worktree items
+		wtBranches := make(map[string]bool)
+		var items []item
+		for _, wt := range worktrees {
+			wtBranches[wt.Branch] = true
+			it := item{
+				typ:        itemTypeWorktree,
+				branch:     wt.Branch,
+				path:       wt.Path,
+				isCurrent:  wt.Path == cwd,
+				agentCount: agents[wt.Path],
+			}
+			if pr, ok := prs[wt.Branch]; ok {
+				it.prNumber = pr.Number
+				it.prState = pr.State
+			}
+			items = append(items, it)
+		}
+
+		// Filter branches already checked out in worktrees
+		for _, br := range branches {
+			if wtBranches[br] {
+				continue
+			}
+			it := item{
+				typ:    itemTypeBranch,
+				branch: br,
+			}
+			if pr, ok := prs[br]; ok {
+				it.prNumber = pr.Number
+				it.prState = pr.State
+			}
+			items = append(items, it)
+		}
+
+		items = append(items, item{
+			typ:    itemTypeNew,
+			branch: "new-worktree",
+		})
+
+		return itemsLoadedMsg{items: items}
+	}
+}
+
+// loadPreviewCmd fetches preview content for a selected item using go-git.
+func loadPreviewCmd(repoRoot string, it item) tea.Cmd {
+	return func() tea.Msg {
+		var b strings.Builder
+
+		switch it.typ {
+		case itemTypeWorktree:
+			fmt.Fprintf(&b, "Worktree: %s\n", it.branch)
+			fmt.Fprintf(&b, "Path: %s\n\n", it.path)
+
+			// Git status via go-git
+			summary, files, err := gitpkg.StatusDetail(it.path)
+			if err != nil {
+				fmt.Fprintf(&b, "Status: (error: %v)\n", err)
+			} else {
+				fmt.Fprintf(&b, "Status: %s\n", summary)
+				if files != "" {
+					fmt.Fprintf(&b, "\n%s", files)
+				}
+			}
+
+			// Recent commits via go-git
+			repo, err := gitpkg.Open(repoRoot)
+			if err == nil {
+				entries, err := repo.LogForPath(it.path, 8)
+				if err == nil && len(entries) > 0 {
+					fmt.Fprintf(&b, "\n--- Commits ---\n")
+					for _, e := range entries {
+						fmt.Fprintf(&b, "%s %s\n", e.ShortHash, e.Message)
+					}
+				}
+			}
+
+		case itemTypeBranch:
+			fmt.Fprintf(&b, "Branch: %s\n\n", it.branch)
+
+			// Recent commits via go-git
+			repo, err := gitpkg.Open(repoRoot)
+			if err == nil {
+				entries, err := repo.Log(it.branch, 10)
+				if err == nil && len(entries) > 0 {
+					fmt.Fprintf(&b, "--- Commits ---\n")
+					for _, e := range entries {
+						fmt.Fprintf(&b, "%s %s\n", e.ShortHash, e.Message)
+					}
+				}
+			}
+
+		case itemTypeNew:
+			fmt.Fprintf(&b, "Create a new worktree\n\n")
+			fmt.Fprintf(&b, "Press Enter to create a new worktree\n")
+			fmt.Fprintf(&b, "from the current HEAD.\n")
+		}
+
+		return previewLoadedMsg{
+			itemKey: it.key(),
+			content: b.String(),
+		}
+	}
+}
+
+// createWorktreeCmd creates a new worktree using git CLI and runs the setup hook.
+func createWorktreeCmd(repoRoot, name string) tea.Cmd {
+	return func() tea.Msg {
+		sname := safeName(name)
+		dir := filepath.Join(repoRoot, ".worktrees", sname)
+
+		// Create worktree with a new branch
+		cmd := exec.Command("git", "-C", repoRoot, "worktree", "add", dir, "-b", sname)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return worktreeCreatedMsg{
+				name: sname,
+				err:  fmt.Errorf("git worktree add failed: %s: %w", strings.TrimSpace(string(out)), err),
+			}
+		}
+
+		// Run .wt/setup hook if it exists
+		setupPath := filepath.Join(repoRoot, ".wt", "setup")
+		if info, err := os.Stat(setupPath); err == nil && !info.IsDir() {
+			hookCmd := exec.Command("bash", setupPath)
+			hookCmd.Dir = dir
+			hookCmd.Env = append(os.Environ(), "WT_NAME="+sname, "WT_DIR="+dir)
+			_ = hookCmd.Run() // best-effort
+		}
+
+		return worktreeCreatedMsg{
+			name: sname,
+			dir:  dir,
+		}
+	}
+}
+
+// deleteItemCmd performs async worktree/branch deletion.
+func deleteItemCmd(repoRoot string, it item) tea.Cmd {
+	return func() tea.Msg {
+		repo, err := gitpkg.Open(repoRoot)
+		if err != nil {
+			return deleteCompletedMsg{itemKey: it.key(), err: err}
+		}
+
+		switch it.typ {
+		case itemTypeWorktree:
+			// Don't allow deleting the main worktree
+			if it.path == repoRoot {
+				return deleteCompletedMsg{
+					itemKey: it.key(),
+					err:     fmt.Errorf("cannot delete the main worktree"),
+				}
+			}
+			// Remove worktree (git CLI — go-git only removes metadata)
+			if err := repo.RemoveWorktree(it.path); err != nil {
+				return deleteCompletedMsg{itemKey: it.key(), err: err}
+			}
+			// Delete the branch ref via go-git
+			if err := repo.DeleteBranch(it.branch); err != nil {
+				// Non-fatal: worktree removal succeeded
+				_ = err
+			}
+
+		case itemTypeBranch:
+			// Delete branch ref via go-git
+			if err := repo.DeleteBranch(it.branch); err != nil {
+				return deleteCompletedMsg{itemKey: it.key(), err: err}
+			}
+		}
+
+		return deleteCompletedMsg{itemKey: it.key()}
+	}
+}
+
+// hasTemplate checks if .wt/template exists in the repo root.
+func hasTemplate(repoRoot string) bool {
+	tplPath := filepath.Join(repoRoot, ".wt", "template")
+	info, err := os.Stat(tplPath)
+	return err == nil && !info.IsDir()
+}
