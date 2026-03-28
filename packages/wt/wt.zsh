@@ -93,6 +93,7 @@ if [[ -o interactive ]]; then
         local action="${result%%:*}"
         local target="${result#*:}"
 
+        BUFFER=""
         case "$action" in
             cd)
                 BUFFER="cd ${(q)target}"
@@ -120,6 +121,12 @@ if [[ -o interactive ]]; then
                 else
                     BUFFER="cd ${(q)wt_path} && claude --dangerously-skip-permissions"
                 fi
+                ;;
+            *)
+                # Unknown action — do nothing
+                zle clear-screen
+                zle reset-prompt
+                return
                 ;;
         esac
 

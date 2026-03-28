@@ -2,6 +2,7 @@ package agent
 
 import (
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -19,17 +20,25 @@ func DetectAgents() map[string]int {
 	}
 
 	var pids []string
-	re := regexp.MustCompile(`(?i)(claude|codex)`)
+	// Match only the basename of the command, not the full path.
+	// macOS ps -eo comm returns full paths, so "/path/wt-claude/.../wt-bin"
+	// would false-positive match without basename extraction.
+	re := regexp.MustCompile(`(?i)^(claude|codex)$`)
 	for _, line := range strings.Split(string(psOut), "\n") {
 		line = strings.TrimSpace(line)
-		if line == "" || !re.MatchString(line) {
+		if line == "" {
 			continue
 		}
 		fields := strings.Fields(line)
-		if len(fields) >= 2 {
-			if _, err := strconv.Atoi(fields[0]); err == nil {
-				pids = append(pids, fields[0])
-			}
+		if len(fields) < 2 {
+			continue
+		}
+		cmd := filepath.Base(fields[len(fields)-1])
+		if !re.MatchString(cmd) {
+			continue
+		}
+		if _, err := strconv.Atoi(fields[0]); err == nil {
+			pids = append(pids, fields[0])
 		}
 	}
 
