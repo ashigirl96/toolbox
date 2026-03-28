@@ -11,7 +11,8 @@ pre-commit:
     go-lint:
       root: packages/wt/
       glob: "**/*.go"
-      run: golangci-lint run
+      run: golangci-lint run --fix
+      stage_fixed: true
 
 pre-push:
   parallel: true
