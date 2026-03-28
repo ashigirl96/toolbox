@@ -17,6 +17,13 @@ type deleteCompletedMsg struct {
 	err     error
 }
 
+// commitCompletedMsg is sent when an async commit finishes.
+type commitCompletedMsg struct {
+	itemKey string
+	output  string
+	err     error
+}
+
 // worktreeCreatedMsg is sent after a new worktree is created.
 type worktreeCreatedMsg struct {
 	name string

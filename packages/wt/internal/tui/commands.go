@@ -221,6 +221,22 @@ func deleteItemCmd(repoRoot string, it item) tea.Cmd {
 	}
 }
 
+// commitItemCmd runs `claude -p "commit"` asynchronously in the worktree.
+// The subprocess is detached so it survives TUI exit.
+func commitItemCmd(it item) tea.Cmd {
+	return func() tea.Msg {
+		cmd := exec.Command("claude", "--dangerously-skip-permissions", "-p", "commit; don't ask me")
+		cmd.Dir = it.path
+
+		out, err := cmd.CombinedOutput()
+		return commitCompletedMsg{
+			itemKey: it.key(),
+			output:  strings.TrimSpace(string(out)),
+			err:     err,
+		}
+	}
+}
+
 // hasTemplate checks if .wt/template exists in the repo root.
 func hasTemplate(repoRoot string) bool {
 	tplPath := filepath.Join(repoRoot, ".wt", "template")

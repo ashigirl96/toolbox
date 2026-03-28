@@ -73,6 +73,10 @@ var (
 			Foreground(colYellow).
 			Italic(true)
 
+	committingStyle = lipgloss.NewStyle().
+			Foreground(colBlue).
+			Bold(true)
+
 	errorStyle = lipgloss.NewStyle().
 			Foreground(colRed)
 )

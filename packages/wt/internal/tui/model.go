@@ -38,8 +38,9 @@ type model struct {
 	preview  string
 
 	// async state
-	pending map[string]bool
-	errors  map[string]string
+	pending    map[string]bool // delete in progress
+	committing map[string]bool // commit in progress
+	errors     map[string]string
 
 	// layout
 	width  int
@@ -71,11 +72,12 @@ func newModel(repoRoot string) model {
 	l.KeyMap.CursorDown.SetKeys("down", "j", "ctrl+n")
 
 	return model{
-		state:    stateList,
-		list:     l,
-		repoRoot: repoRoot,
-		pending:  make(map[string]bool),
-		errors:   make(map[string]string),
+		state:      stateList,
+		list:       l,
+		repoRoot:   repoRoot,
+		pending:    make(map[string]bool),
+		committing: make(map[string]bool),
+		errors:     make(map[string]string),
 	}
 }
 
@@ -130,6 +132,22 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.errors[msg.itemKey] = msg.err.Error()
 		}
 		return m, loadItemsCmd(m.repoRoot)
+
+	case commitCompletedMsg:
+		delete(m.committing, msg.itemKey)
+		if msg.err != nil {
+			m.errors[msg.itemKey] = "commit failed: " + msg.err.Error()
+		} else {
+			delete(m.errors, msg.itemKey)
+		}
+		// Force preview refresh for current selection
+		m.lastPreviewKey = ""
+		var cmds []tea.Cmd
+		cmds = append(cmds, loadItemsCmd(m.repoRoot))
+		if selected, ok := m.selectedItem(); ok {
+			cmds = append(cmds, loadPreviewCmd(m.repoRoot, selected))
+		}
+		return m, tea.Batch(cmds...)
 
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
@@ -201,6 +219,18 @@ func (m model) handleListKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			return m, m.input.textInput.Focus()
 		}
 		return m, nil
+
+	case "ctrl+g":
+		selected, ok := m.selectedItem()
+		if !ok || selected.typ != itemTypeWorktree {
+			return m, nil
+		}
+		key := selected.key()
+		if m.committing[key] {
+			return m, nil // already committing
+		}
+		m.committing[key] = true
+		return m, commitItemCmd(selected)
 
 	case "ctrl+d":
 		selected, ok := m.selectedItem()
@@ -324,14 +354,16 @@ func (m model) renderListView() string {
 		Height(bodyHeight).
 		Render(m.list.View())
 
-	// Determine preview content (pending/error overrides normal preview)
+	// Determine preview content (async status overrides normal preview)
 	previewContent := m.preview
 	if selected, ok := m.selectedItem(); ok {
 		key := selected.key()
-		if m.pending[key] {
+		if m.committing[key] {
+			previewContent = committingStyle.Render("⟳ Committing...")
+		} else if m.pending[key] {
 			previewContent = pendingStyle.Render("Deleting...")
 		} else if errMsg, hasErr := m.errors[key]; hasErr {
-			previewContent = errorStyle.Render("Delete failed: " + errMsg)
+			previewContent = errorStyle.Render(errMsg)
 		}
 	}
 	if previewContent == "" {
@@ -354,6 +386,7 @@ func renderHelp() string {
 
 	return " " +
 		k("enter") + d(" select") + s(" │ ") +
+		k("C-g") + d(" commit") + s(" │ ") +
 		k("C-d") + d(" delete") + s(" │ ") +
 		k("C-o") + d(" claude") + s(" │ ") +
 		k("/") + d(" filter") + s(" │ ") +

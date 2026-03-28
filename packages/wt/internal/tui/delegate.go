@@ -74,6 +74,9 @@ func (d itemDelegate) Render(w io.Writer, m list.Model, index int, listItem list
 	}
 
 	renderedTitle := titleStyle.Render(title)
+	if it.prNumber > 0 {
+		renderedTitle += " " + renderPRBadge(it.prNumber, it.prState)
+	}
 	renderedDesc := descStyle.Render(desc)
 
 	if d.showDescription {
@@ -81,6 +84,25 @@ func (d itemDelegate) Render(w io.Writer, m list.Model, index int, listItem list
 	} else {
 		_, _ = fmt.Fprintf(w, "%s", renderedTitle)
 	}
+}
+
+func renderPRBadge(number int, state string) string {
+	label := fmt.Sprintf(" #%d %s ", number, state)
+
+	style := lipgloss.NewStyle().Foreground(colBase).Bold(true)
+
+	switch state {
+	case "OPEN":
+		style = style.Background(colGreen)
+	case "MERGED":
+		style = style.Background(colMauve)
+	case "CLOSED":
+		style = style.Background(colRed)
+	default:
+		style = style.Background(colOverlay0)
+	}
+
+	return style.Render(label)
 }
 
 func (d itemDelegate) normalStyles(it item) (title, desc lipgloss.Style) {
