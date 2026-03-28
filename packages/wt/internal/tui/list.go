@@ -51,6 +51,9 @@ func (i item) Title() string {
 		if i.isCurrent {
 			title = "* " + title
 		}
+		if i.prNumber > 0 {
+			title += fmt.Sprintf("  [#%d %s]", i.prNumber, i.prState)
+		}
 		if i.agentCount > 0 {
 			title += fmt.Sprintf("  \U0001F916%d", i.agentCount)
 		}

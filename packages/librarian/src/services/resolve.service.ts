@@ -188,7 +188,7 @@ export async function resolveAll(specs: string[], opts: ResolveOptions): Promise
 				action: "fetched",
 			})
 		} else {
-			failed.push({ spec, error: fetchResult.unwrapErr() })
+			failed.push({ spec, error: fetchResult.error })
 		}
 	}
 
