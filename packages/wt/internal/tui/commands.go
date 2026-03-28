@@ -43,6 +43,8 @@ func loadItemsCmd(repoRoot string) tea.Cmd {
 		go func() { defer wg.Done(); agents = agent.DetectAgents() }()
 		wg.Wait()
 
+		defaultBranch := repo.DefaultBranch()
+
 		// Build worktree items
 		wtBranches := make(map[string]bool)
 		var items []item
@@ -53,6 +55,7 @@ func loadItemsCmd(repoRoot string) tea.Cmd {
 				branch:     wt.Branch,
 				path:       wt.Path,
 				isCurrent:  wt.Path == cwd,
+				isDefault:  wt.Branch == defaultBranch,
 				agentCount: agents[wt.Path],
 			}
 			if pr, ok := prs[wt.Branch]; ok {
@@ -68,8 +71,9 @@ func loadItemsCmd(repoRoot string) tea.Cmd {
 				continue
 			}
 			it := item{
-				typ:    itemTypeBranch,
-				branch: br,
+				typ:       itemTypeBranch,
+				branch:    br,
+				isDefault: br == defaultBranch,
 			}
 			if pr, ok := prs[br]; ok {
 				it.prNumber = pr.Number

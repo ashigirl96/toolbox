@@ -20,6 +20,7 @@ type item struct {
 	prState    string // "OPEN", "MERGED", "CLOSED"
 	agentCount int
 	isCurrent  bool
+	isDefault  bool // default branch (main/master)
 	isPending  bool // async delete in progress
 }
 

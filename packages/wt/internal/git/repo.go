@@ -3,8 +3,10 @@ package git
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	gogit "github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing"
 	"github.com/go-git/go-git/v6/storage"
 	xworktree "github.com/go-git/go-git/v6/x/plumbing/worktree"
 )
@@ -61,6 +63,25 @@ func (r *Repo) Repository() *gogit.Repository {
 // WorktreeManager returns the x/plumbing/worktree manager.
 func (r *Repo) WorktreeManager() *xworktree.Worktree {
 	return r.wtMgr
+}
+
+// DefaultBranch returns the default branch name (e.g. "main", "master")
+// by resolving refs/remotes/origin/HEAD via go-git.
+func (r *Repo) DefaultBranch() string {
+	ref, err := r.storer.Reference(plumbing.NewRemoteReferenceName("origin", "HEAD"))
+	if err != nil {
+		return ""
+	}
+	// ref targets something like "refs/remotes/origin/main"
+	target := ref.Target()
+	if target == "" {
+		return ""
+	}
+	short := target.Short() // "origin/main"
+	if after, ok := strings.CutPrefix(short, "origin/"); ok {
+		return after
+	}
+	return short
 }
 
 // resolveRepoRoot finds the repository root directory from the go-git repo.

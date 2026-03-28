@@ -93,6 +93,9 @@ func (d itemDelegate) normalStyles(it item) (title, desc lipgloss.Style) {
 	case it.isCurrent:
 		title = pad.Foreground(colTeal).Bold(true)
 		desc = pad.Foreground(colOverlay0)
+	case it.isDefault:
+		title = pad.Foreground(colYellow).Bold(true)
+		desc = pad.Foreground(colOverlay0)
 	case it.typ == itemTypeWorktree:
 		title = pad.Foreground(colText)
 		desc = pad.Foreground(colOverlay0)
@@ -115,6 +118,9 @@ func (d itemDelegate) selectedStyles(it item) (title, desc lipgloss.Style) {
 	case it.isCurrent:
 		title = base.BorderForeground(colTeal).Foreground(colTeal).Bold(true)
 		desc = base.BorderForeground(colTeal).Foreground(colSubtext0)
+	case it.isDefault:
+		title = base.BorderForeground(colYellow).Foreground(colYellow).Bold(true)
+		desc = base.BorderForeground(colYellow).Foreground(colSubtext0)
 	case it.typ == itemTypeWorktree:
 		title = base.BorderForeground(colMauve).Foreground(colLavender).Bold(true)
 		desc = base.BorderForeground(colMauve).Foreground(colSubtext0)
