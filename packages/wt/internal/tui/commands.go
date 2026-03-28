@@ -193,25 +193,39 @@ func deleteItemCmd(repoRoot string, it item) tea.Cmd {
 
 		switch it.typ {
 		case itemTypeWorktree:
-			// Don't allow deleting the main worktree
 			if it.path == repoRoot {
-				return deleteCompletedMsg{
-					itemKey: it.key(),
-					err:     fmt.Errorf("cannot delete the main worktree"),
+				// Main worktree: can't remove the directory, but can
+				// switch to default branch and delete the feature branch.
+				defaultBranch := repo.DefaultBranch()
+				if defaultBranch == "" || defaultBranch == it.branch {
+					return deleteCompletedMsg{
+						itemKey: it.key(),
+						err:     fmt.Errorf("cannot delete the default branch"),
+					}
 				}
-			}
-			// Remove worktree (git CLI — go-git only removes metadata)
-			if err := repo.RemoveWorktree(it.path); err != nil {
-				return deleteCompletedMsg{itemKey: it.key(), err: err}
-			}
-			// Delete the branch ref via go-git
-			if err := repo.DeleteBranch(it.branch); err != nil {
-				// Non-fatal: worktree removal succeeded
-				_ = err
+				// Checkout default branch via git CLI
+				cmd := exec.Command("git", "-C", repoRoot, "checkout", defaultBranch)
+				if out, err := cmd.CombinedOutput(); err != nil {
+					return deleteCompletedMsg{
+						itemKey: it.key(),
+						err:     fmt.Errorf("checkout %s failed: %s", defaultBranch, strings.TrimSpace(string(out))),
+					}
+				}
+				// Delete the feature branch
+				if err := repo.DeleteBranch(it.branch); err != nil {
+					return deleteCompletedMsg{itemKey: it.key(), err: err}
+				}
+			} else {
+				// Linked worktree: remove directory + branch
+				if err := repo.RemoveWorktree(it.path); err != nil {
+					return deleteCompletedMsg{itemKey: it.key(), err: err}
+				}
+				if err := repo.DeleteBranch(it.branch); err != nil {
+					_ = err // non-fatal
+				}
 			}
 
 		case itemTypeBranch:
-			// Delete branch ref via go-git
 			if err := repo.DeleteBranch(it.branch); err != nil {
 				return deleteCompletedMsg{itemKey: it.key(), err: err}
 			}
