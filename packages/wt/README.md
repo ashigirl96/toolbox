@@ -1,47 +1,105 @@
 # wt
 
-Interactive worktree/branch manager for zsh — navigate, create, delete worktrees and launch Claude Code sessions with a single keybinding.
+Interactive worktree/branch manager — navigate, create, delete worktrees and launch Claude Code sessions with a single keybinding.
+
+Built with [Bubble Tea](https://github.com/charmbracelet/bubbletea), [go-git](https://github.com/go-git/go-git), and [Cobra](https://github.com/spf13/cobra).
 
 ```
 ctrl+q → pick a worktree or branch → done
 ```
 
-## Prerequisites
-
-- [fzf](https://github.com/junegunn/fzf)
-- [gum](https://github.com/charmbracelet/gum) (optional — richer input/spinner UX)
-
 ## Install
 
-Source `wt.sh` in your `.zshrc` or zsh plugin:
+### Build from source
 
 ```bash
-source /path/to/wt.sh
+cd packages/wt
+go build -o wt-bin .
 ```
+
+### Shell integration
+
+Add to your `.zshrc`:
+
+```bash
+# Put wt-bin on PATH (adjust to your build location)
+export PATH="$PATH:/path/to/packages/wt"
+
+# Load wt function + ctrl+q keybinding
+source /path/to/packages/wt/wt.zsh
+```
+
+Restart your shell or run `source ~/.zshrc`.
+
+### Optional dependencies
+
+- [gh](https://cli.github.com/) — PR status badges in the list
+- [Claude Code](https://claude.ai/code) — `ctrl+o` launches Claude in a worktree
 
 ## Quick Start
 
-Press `ctrl+q` anywhere inside a git repo. You'll see an interactive list:
+Press **ctrl+q** inside a git repo, or run `wt`:
 
 ```
-┌ enter:select  C-d:delete  C-o:claude  esc:cancel ┐
-│ * main        ~/repo                    a3f2c1d   │ ← worktree (current)
-│   feature-x   ~/repo/.worktrees/...     1b4e8f7   │ ← worktree
-│   develop                                          │ ← branch
-│ + New worktree                                     │
-└───────────────────────────────────────────────────┘
+ enter select │ C-d delete │ C-o claude │ / filter │ C-n/C-p up/down │ esc quit
+┌─────────── List ───────────┬──────────── Preview ────────────┐
+│  main              [#42]   │ Worktree: main                  │
+│  test                      │ Path: /repo                     │
+│  * wt-claude       🤖1    │ Status: 27 untracked            │
+│  wt-codex                  │                                 │
+│  + New worktree            │ --- Commits ---                 │
+│                            │ 1e8ea7f feat(wt): highlight ... │
+│                            │ e37b410 chore(wt): add .git ... │
+└────────────────────────────┴─────────────────────────────────┘
 ```
 
-| Key      | Action                                                                 |
-| -------- | ---------------------------------------------------------------------- |
-| `Enter`  | Worktree → cd. Branch → checkout. New → create worktree + action menu  |
-| `ctrl+d` | Force delete worktree + branch                                         |
-| `ctrl+o` | New → create worktree + action menu. Existing worktree → launch Claude |
-| `Esc`    | Cancel (if you deleted the current worktree, returns to repo root)     |
+### Color legend
 
-`ctrl+d` cannot remove the main worktree (repo root). Checkout another branch/worktree first, then delete.
+| Color  | Meaning                      |
+| ------ | ---------------------------- |
+| Yellow | Default branch (main/master) |
+| Teal   | Current worktree (your cwd)  |
+| White  | Other worktrees              |
+| Gray   | Branches (not checked out)   |
+| Green  | + New worktree               |
 
-Right pane shows `git status` and recent commits for the focused item.
+### Keybindings
+
+| Key                 | Action                                               |
+| ------------------- | ---------------------------------------------------- |
+| `Enter`             | WT → cd, Branch → checkout, New → create worktree    |
+| `ctrl+d`            | Delete worktree + branch (async, cannot delete main) |
+| `ctrl+o`            | WT → launch Claude, New → create + launch Claude     |
+| `/`                 | Fuzzy filter                                         |
+| `ctrl+n` / `ctrl+p` | Navigate down / up                                   |
+| `esc` / `ctrl+c`    | Quit                                                 |
+
+## CLI
+
+```bash
+wt                         # Launch TUI (same as ctrl+q)
+wt init [--replace]        # Generate .wt/setup hook template
+wt cd [name]               # cd into worktree (no args = repo root)
+wt rm [name] [-f]          # Remove worktree + branch
+wt merge [name] [--squash] # Merge worktree branch into current checkout
+wt completion zsh           # Generate zsh completion script
+```
+
+### `wt merge`
+
+```bash
+wt merge fix-auth            # regular merge
+wt merge fix-auth --squash   # squash into staged changeset
+wt merge --squash            # auto-detect branch from cwd
+```
+
+With `--squash`, changes are staged but not committed:
+
+```bash
+wt merge fix-auth --squash
+git commit -m "fix auth token refresh"
+wt rm fix-auth -f
+```
 
 ## Setup Hook
 
@@ -49,7 +107,7 @@ Right pane shows `git status` and recent commits for the focused item.
 wt init
 ```
 
-Creates `.wt/setup` — a script that runs automatically when a new worktree is created (symlink secrets, install deps, etc.). Edit it to fit your project:
+Creates `.wt/setup` — runs automatically after a new worktree is created:
 
 ```bash
 #!/bin/bash
@@ -58,70 +116,29 @@ ln -sf "$REPO_ROOT/.env" .env
 npm ci
 ```
 
-### Post-Create Action Menu
-
-When a new worktree is created, you'll see a menu to choose how to open it:
-
-```
-Open worktree
-  1) claude (template)   ← only shown when .wt/template exists
-  2) claude
-  3) cd
-```
-
-| Choice              | Action                                                              |
-| ------------------- | ------------------------------------------------------------------- |
-| `claude (template)` | Pipe rendered template into `claude --dangerously-skip-permissions` |
-| `claude`            | Launch `claude --dangerously-skip-permissions`                      |
-| `cd`                | Just cd into the worktree                                           |
-
 ## Template
 
-Create `.wt/template` to define an initial prompt for Claude sessions. Use `$WT_NAME` as a placeholder for the worktree/branch name:
+Create `.wt/template` to set an initial Claude prompt. `$WT_NAME` is replaced with the worktree name:
 
 ```
 Start implementing the feature for branch $WT_NAME
 ```
 
-When "claude (template)" is selected, `$WT_NAME` is replaced with the actual worktree name and piped into Claude:
+When creating a worktree, the post-create menu offers:
 
-```bash
-echo 'Start implementing the feature for branch fix-auth' | claude --dangerously-skip-permissions
-```
+| Choice            | Action                                                             |
+| ----------------- | ------------------------------------------------------------------ |
+| cd                | cd into the worktree                                               |
+| claude            | Launch `claude --dangerously-skip-permissions`                     |
+| claude (template) | Pipe rendered template into Claude (only if `.wt/template` exists) |
 
-## CLI
+## Architecture
 
-```
-wt init [--replace]        Generate .wt/setup hook template
-wt cd [name]               cd into worktree (no args = repo root)
-wt merge [name] [--squash] Merge worktree branch into main checkout
-wt rm [name] [-f]          Remove worktree + branch
-```
-
-### `wt merge`
-
-Merge a worktree branch into the currently checked-out branch in the main repo:
-
-```bash
-wt merge fix-auth            # regular merge
-wt merge fix-auth --squash   # squash all commits into one staged changeset
-wt merge --squash            # auto-detect branch from current worktree
-```
-
-With `--squash`, changes are staged but not committed, so you can review and write a clean commit message. A typical workflow:
-
-```bash
-wt merge fix-auth --squash
-git commit -m "fix auth token refresh"
-wt rm fix-auth
-```
-
-## How It Works
-
-- Worktrees live under `.worktrees/<branch>/` in the repo root
-- fzf handles the interactive list with `--expect` for per-key actions
-- gum provides rich input (new worktree name) and spinner (deletion)
-- Result is passed to a zle widget via fd3 + tmpfile to avoid zsh xtrace pollution
+- **TUI**: Bubble Tea v2 with custom item delegate for per-type coloring
+- **Git operations**: go-git v6 for branch list/delete, commit log, status; git CLI for worktree add/remove, merge
+- **Async deletion**: `tea.Cmd` goroutines with live list refresh
+- **Shell integration**: Go binary renders to `/dev/tty`, result string goes to stdout, thin zsh wrapper evals it
+- **Data loading**: 4 concurrent goroutines (worktrees, branches, PRs, agents)
 
 ## Acknowledgements
 

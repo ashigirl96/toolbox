@@ -3,6 +3,16 @@ pre-commit:
     check:
       run: bun run check
       stage_fixed: true
+    go-fmt:
+      root: packages/wt/
+      glob: "**/*.go"
+      run: goimports -w {staged_files}
+      stage_fixed: true
+    go-lint:
+      root: packages/wt/
+      glob: "**/*.go"
+      run: golangci-lint run --fix
+      stage_fixed: true
 
 pre-push:
   parallel: true
@@ -17,3 +27,9 @@ pre-push:
       run: bun run typecheck
     test:
       run: bun test
+    go-lint:
+      root: packages/wt/
+      run: golangci-lint run
+    go-test:
+      root: packages/wt/
+      run: go test ./...
